@@ -1225,7 +1225,7 @@
     const bloc = (S.blocSize || 1) > 1 ? S.blocPct || 0 : pct;
     els['h-landbar'].style.width = U.clamp(bloc / S.winPct * 100, 0, 100) + '%';
     setT(els['h-landpct'], (S.blocSize || 1) > 1 ? U.fmtPct(pct) + ' · ⛓' + U.fmtPct(bloc) : U.fmtPct(pct));
-    els['h-landpct'].title = (S.blocSize || 1) > 1 ? `You hold ${U.fmtPct(pct)}; your alliance holds ${U.fmtPct(bloc)}. An alliance must take the whole world; any other bloc reaching ${S.winPct}% ends the match.` : `First to ${S.winPct}% of the world wins.`;
+    els['h-landpct'].title = (S.blocSize || 1) > 1 ? `You hold ${U.fmtPct(pct)}; your alliance (your allies, and their allies) holds ${U.fmtPct(bloc)}. An alliance must take the whole world; any other bloc reaching ${S.winPct}% ends the match, and when time runs out the largest alliance wins.` : `First to ${S.winPct}% of the world wins.`;
     root.querySelector('.ms.m10').style.left = (10 / S.winPct * 100) + '%';
     root.querySelector('.ms.m25').style.left = (25 / S.winPct * 100) + '%';
     // readout
@@ -1339,6 +1339,24 @@
   };
 
   // ---------------- end screen ----------------
+  // who decided the match: the winning alliance (by land, or by lunar sectors once Earth is gone) or the largest nation
+  HUD.endWho = function (kind, winner) {
+    const S = G.S, B = S.endBloc;
+    const names = (ids) => {
+      const ns = ids.map((id) => S.nations[id]).filter(Boolean).sort((a, b) => b.tiles - a.tiles);
+      const shown = ns.slice(0, 6).map((n) => MP.Flags.img(n.flag, 'flag xs') + ' ' + U.esc(n.name)).join(' + ');
+      return ns.length > 6 ? `${shown} + ${ns.length - 6} more` : shown;
+    };
+    if (kind === 'winter') return '';
+    if (B && B.moon) return `<p class="dim">The Moon belongs to: ${names(B.ids)}${B.sectors != null ? ` — ${B.sectors} sectors${B.mine != null && kind === 'lunar_loss' ? ` · yours: ${B.mine}` : ''}` : ''}</p>`;
+    if (B && (kind === 'timeout_win' || kind === 'timeout_loss' || kind === 'council' || (kind === 'observed' && B.ids))) {
+      return `<p class="dim">${B.ids.length > 1 ? 'Largest alliance' : 'Largest nation'}: ${names(B.ids)} — ${U.fmtPct(B.pct)}${kind === 'timeout_loss' || (kind === 'council' && !S.won) ? ` · your bloc: ${U.fmtPct(B.mine)}` : ''}</p>`;
+    }
+    if (!winner) return '';
+    const bloc = MP.Game.blocs().get(winner.id);
+    const label = kind === 'observed' ? 'Winner' : 'Largest nation';
+    return bloc && bloc.size > 1 ? `<p class="dim">${label}: ${names([winner.id])} · alliance: ${names(Array.from(bloc).filter((id) => id !== winner.id))}</p>` : `<p class="dim">${label}: ${names([winner.id])}</p>`;
+  };
   HUD.showEnd = function (kind, win, result) {
     const S = G.S, p = G.player();
     const E = MP.Game.ENDINGS[kind];
@@ -1347,8 +1365,8 @@
     const winner = S.nations[S.winner];
     const html = `<div class="end ${win ? 'win' : 'lose'} ${kind}">
       <div class="end-top"><canvas class="end-portrait" width="160" height="160"></canvas>
-        <div><span class="tag">${win ? 'MISSION COMPLETE' : kind === 'winter' ? 'NO WINNERS' : 'MISSION FAILED'} · ENDING ${Object.keys(MP.Game.ENDINGS).indexOf(kind) + 1}</span>
-        <h1>${E.title}</h1><p>${E.desc}</p>${(kind === 'timeout_win' || kind === 'timeout_loss') && S.endBloc ? `<p class="dim">Largest alliance: ${S.endBloc.ids.map((id) => S.nations[id]).filter(Boolean).map((n) => MP.Flags.img(n.flag, 'flag xs') + ' ' + U.esc(n.name)).join(' + ')} — ${U.fmtPct(S.endBloc.pct)}${kind === 'timeout_loss' ? ` · your bloc: ${U.fmtPct(S.endBloc.mine)}` : ''}</p>` : winner && kind !== 'winter' ? `<p class="dim">Largest nation: ${MP.Flags.img(winner.flag, 'flag xs')} ${U.esc(winner.name)}</p>` : ''}</div></div>
+        <div><span class="tag">${kind === 'observed' ? 'OBSERVER REPORT' : win ? 'MISSION COMPLETE' : kind === 'winter' ? 'NO WINNERS' : 'MISSION FAILED'}${kind === 'observed' ? '' : ' · ENDING ' + (Object.keys(MP.Game.ENDINGS).indexOf(kind) + 1)}</span>
+        <h1>${E.title}</h1><p>${E.desc}</p>${S.endNote ? `<p>${U.esc(S.endNote)}</p>` : ''}${HUD.endWho(kind, winner)}</div></div>
       <div class="end-grid">
         <div><span>Peak land</span><b>${U.fmtPct(st.peakPct)}</b></div><div><span>Final rank</span><b>${p && p.alive ? '#' + (al.indexOf(p) + 1) : '—'}</b></div>
         <div><span>Capitals taken</span><b>${st.capitals}</b></div><div><span>Nations ended</span><b>${st.eliminated}</b></div>
@@ -1357,7 +1375,7 @@
         <div><span>Alliances</span><b>${st.alliances}</b></div><div><span>Clock at end</span><b>${U.fmtTime(S.clock)}</b></div>
       </div>
       ${result ? `<div class="end-xp"><span>+${result.xp} XP · +${result.scrap} SCRAP</span><div class="bar"><i style="width:${result.levelPct}%"></i></div><span>LEVEL ${result.level}${result.winLevel ? ' · VICTORY LEVEL-UP' : result.leveled ? ' · LEVEL UP' : ''}</span>${result.newEnding ? '<div class="newend">NEW ENDING DISCOVERED</div>' : ''}${result.commends.length ? '<div class="newend">COMMENDATION: ' + result.commends.map(U.esc).join(', ') + '</div>' : ''}</div>` : ''}
-      <div class="row-btns"><button class="btn primary" data-menu>MAIN MENU</button>${kind === 'eliminated' ? '<button class="btn" data-watch>KEEP WATCHING</button>' : ''}<button class="btn" data-again>PLAY AGAIN</button></div></div>`;
+      <div class="row-btns"><button class="btn primary" data-menu>MAIN MENU</button>${kind === 'eliminated' || kind === 'surrender' ? '<button class="btn" data-watch>KEEP WATCHING</button>' : ''}<button class="btn" data-again>PLAY AGAIN</button></div></div>`;
     const m = HUD.modal(html, (box, close) => {
       const cv = box.querySelector('.end-portrait');
       if (cv && MP.Advisor && MP.Advisor.drawPortrait) {

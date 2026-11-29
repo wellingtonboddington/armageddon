@@ -414,7 +414,7 @@
     if (!v || !v.alive) return;
     if (MP.Space && MP.Space.Moon.hasCapital(v)) { // the nation lives on from its lunar capital
       if (v.earthLost) return;
-      v.earthLost = true; v.lastHitBy = by;
+      v.earthLost = true; v.lastHitBy = by; v.surrendered = false; // the government carries on from the Moon
       const a0 = S.nations[by], winter0 = !!S.winter;
       for (const s of S.structs.slice()) if (s.owner === vid) G.removeStruct(s);
       const tiles = []; for (let t = 0; t < World.N; t++) if (S.owner[t] === vid) tiles.push(t);

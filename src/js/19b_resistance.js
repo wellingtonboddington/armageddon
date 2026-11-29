@@ -178,7 +178,7 @@
       }
     }
     // the end of the road: no groups and no money for new ones
-    if (!r.groups.some((g) => g.alive) && r.credits < R.groupCost()) { MP.Game.endMatch('eliminated'); return; }
+    if (!r.groups.some((g) => g.alive) && r.credits < R.groupCost()) { S.endNote = 'The last partisan cell was rooted out, and there was no money left to raise another.'; MP.Game.endMatch('eliminated'); return; }
     if (evalAcc >= 3) {
       evalAcc = 0;
       r.hold = R.evaluate();

@@ -78,7 +78,27 @@ MIDNIGHT PROTOCOL is an original game. Its genre (real-time territory grand stra
 | Nuclear winter | starts at midnight: 120 months, +10 per nuclear/orbital hit; troops do not grow; fallen nations → unclaimed land + remnants (rebuild at 50 %); estimate ≥ 360 months → TOTAL NUCLEAR WINTER → lunar endgame; clears to 6:00 on the clock — designer |
 | Resistance | 5 groups (+6k, +50 % each more), 3.5 tiles/s; convoy theft 700–1,100 credits, +1 morale; sabotage 3–8k, +2–6 morale; detection 0.35 %/s × √(6000/occupier tiles) (×1.6 moving, ×3 after acting, ×2 near divisions or MG cones); rises when occupier strength ÷ (occupier + committed enemies) ≤ 45 % — designer |
 | Progression | XP and scrap ×2; a win adds one level and keeps in-level XP — designer |
-| Win | 80 % of the world's land, last nation/team standing, every survivor allied with you, or the largest nation when time runs out |
+| Win | 80 % of the world's land (solo), last nation/team standing, every survivor in your alliance chain, or the largest alliance chain when time runs out. After a total nuclear winter: the last lunar capital, every remaining capital in your alliance, or the alliance holding the most Moon sectors when time runs out |
+
+## Endings
+
+Victory checks run every 0.5 s (`Game.tickRules`; `Game.tickLunar` once Earth is frozen). A **bloc** is a connected chain of alliances and teams (`Game.blocs`): your allies, their allies, and so on. Every living nation is in exactly one bloc, including a nation that lost Earth and lives on from its lunar capital (alive, 0 tiles).
+
+| Ending | When |
+|---|---|
+| DOMINATION | You have no allies and hold the win % alone |
+| COALITION | Every surviving nation is in your bloc (in Teams mode, your team) |
+| LAST STANDING | You are the only nation left (on Earth or the Moon) |
+| TIMEKEEPER / OUTLASTED | Time runs out: the bloc holding the most land wins (ties go to yours). The end screen names it |
+| OUTPACED | A bloc that is not yours reaches the win % |
+| MIDNIGHT ACCORD | The Council's accord ends the war; you win if your bloc holds the most land |
+| LUNAR SOVEREIGN / LUNAR COALITION | After a total nuclear winter, you hold the last lunar capital, or every remaining capital is held by you and your allies (allies never fight on the Moon, so that is the end of the war), or time runs out and your alliance holds the most Moon sectors |
+| MOONFALL | After a total nuclear winter, you have no lunar capital (a resistance freezes with the Earth), or another alliance wins on the Moon |
+| TOTAL NUCLEAR WINTER | Nobody holds a lunar capital |
+| FALLEN | Your nation (and its lunar capital) falls, or your resistance is crushed, or the war is decided while you are resisting |
+| CAPITULATION | You surrender (a government that moves to its lunar capital is no longer a surrendered one) |
+| WITHDRAWAL | You resign |
+| THE WAR IS DECIDED | Watch mode, or watching on after you fell: an observer report, no win or loss |
 
 ## Architecture
 

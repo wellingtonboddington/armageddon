@@ -481,7 +481,7 @@
       MP.Advisor.setMode('menu');
       if (Menu.lastResult) {
         const r = Menu.lastResult; Menu.lastResult = null;
-        setTimeout(() => MP.Advisor.event(r.kind === 'winter' ? 'menu.return_winter' : r.win ? 'menu.return_victory' : 'menu.return_defeat', { ending: MP.Game.ENDINGS[r.kind].title }), 600);
+        if (r.kind !== 'observed') setTimeout(() => MP.Advisor.event(r.kind === 'winter' ? 'menu.return_winter' : r.win ? 'menu.return_victory' : 'menu.return_defeat', { ending: MP.Game.ENDINGS[r.kind].title }), 600);
       }
     }
   };
@@ -584,7 +584,7 @@
       <div class="kv"><span>MATCHES</span><b>${P.matches} <span class="dim">· SURVIVED ${P.survived}</span></b></div>
       <div class="row-btns"><button class="btn primary" data-a="nation">EDIT NATION</button><button class="btn" data-a="doctrine">DOCTRINE</button></div>
       <button class="btn wide" data-a="loadouts">LOADOUTS</button>
-      <button class="btn wide" data-a="comm">COMMENDATIONS ${Object.keys(P.commend).length}/20 · ENDINGS ${Object.keys(P.endings).length}/8</button>`,
+      <button class="btn wide" data-a="comm">COMMENDATIONS ${Object.keys(P.commend).length}/20 · ENDINGS ${Menu.endingsFound()}/${Menu.ENDING_KEYS.length}</button>`,
     (box, close) => box.addEventListener('click', (e) => {
       const b = e.target.closest('[data-a]'); if (!b) return;
       close();
@@ -817,12 +817,15 @@
       <div class="rk ${P.level >= 5 ? 'on' : ''}"><span>LV 5</span><b>LOADOUT SLOT 3</b></div><div class="rk ${P.level >= 10 ? 'on' : ''}"><span>LV 10</span><b>LOADOUT SLOT 4</b></div><div class="rk ${P.level >= 20 ? 'on' : ''}"><span>LV 20</span><b>LOADOUT SLOT 5</b></div></div>`);
   };
 
+  // the endings you can discover (OUTPACED and OUTLASTED count as FALLEN; spectating discovers nothing)
+  Menu.ENDING_KEYS = ['domination', 'last', 'timeout_win', 'alliance', 'council', 'lunar', 'lunar_alliance', 'winter', 'lunar_loss', 'surrender', 'eliminated', 'resign'];
+  Menu.endingsFound = () => Menu.ENDING_KEYS.filter((k) => P.endings[k]).length;
   Menu.openCommendations = function () {
     const E = MP.Game.ENDINGS;
-    const endKeys = ['domination', 'last', 'timeout_win', 'alliance', 'council', 'winter', 'eliminated', 'resign'];
+    const endKeys = Menu.ENDING_KEYS;
     modal(`<div class="mh"><span class="tag">SERVICE RECORD</span><h2>COMMENDATIONS ${Object.keys(P.commend).length}/20</h2></div>
       <div class="comm">${COMMENDATIONS.map((c) => `<div class="cm ${P.commend[c.id] ? 'on' : ''}"><b>${P.commend[c.id] ? '★' : '☆'} ${c.name.toUpperCase()}</b><span>${c.desc}</span></div>`).join('')}</div>
-      <h4>ENDINGS ${Object.keys(P.endings).length}/8</h4>
+      <h4>ENDINGS ${Menu.endingsFound()}/${Menu.ENDING_KEYS.length}</h4>
       <div class="comm">${endKeys.map((k) => `<div class="cm ${P.endings[k] ? 'on' : ''}"><b>${P.endings[k] ? E[k].title : '▒▒▒▒▒▒▒▒'}</b><span>${P.endings[k] ? E[k].desc : 'Not yet witnessed.'}</span></div>`).join('')}</div>`);
   };
 

@@ -357,8 +357,9 @@
       }
       if (S.t >= S.spawnEnd) Game.beginPlay();
     } else if (S.phase === 'play' && S.earthDead) {
-      // TOTAL NUCLEAR WINTER: Earth is frozen; only the Moon fights on
+      // TOTAL NUCLEAR WINTER: Earth is frozen; only the Moon fights on (and the hour still runs)
       MP.Space.tick(dt);
+      Game.tickLunar(dt);
     } else if (S.phase === 'play') {
       MP.Space && MP.Space.tick(dt);
       MP.Resist && MP.Resist.tick(dt);
@@ -493,14 +494,60 @@
     if (MP.Render.setView) MP.Render.setView('moon');
     Game.checkLunar();
   };
+  // the Moon endgame. Alliances are frozen once Earth is lost, and allies never fight each other on the Moon,
+  // so the war is over as soon as no two capital holders are enemies: that alliance rules the Moon.
   Game.checkLunar = function () {
     const S = G.S;
     if (!S.lunar || S.phase === 'over') return;
     const holders = G.alive().filter((n) => MP.Space.Moon.hasCapital(n));
-    const p = G.player();
+    const p = G.player(), spectator = !p || S.opts.mode === 'watch';
     if (!holders.length) { Game.endMatch('winter'); return; }
-    if (holders.length === 1) { Game.endMatch(p && holders[0] === p ? 'lunar' : 'lunar_loss', holders[0].id); return; }
-    if (p && !holders.includes(p)) Game.endMatch('lunar_loss', holders.sort((a, b) => MP.Space.Moon.presence(b) - MP.Space.Moon.presence(a))[0].id);
+    const byPresence = (list) => list.slice().sort((a, b) => MP.Space.Moon.presence(b) - MP.Space.Moon.presence(a));
+    if (!spectator && !holders.includes(p)) {
+      // no lunar capital of our own (or only a resistance on a frozen Earth): the nation froze with the planet
+      const w = byPresence(holders)[0];
+      if (!p.alive && S.resist) S.endNote = 'Earth froze, and the resistance froze with it.';
+      else if (G.isAllied(p.id, w.id)) S.endNote = `Your ally ${w.name} carries on from the Moon — but our own nation froze with the Earth.`;
+      Game.endMatch('lunar_loss', w.id); return;
+    }
+    const hostile = holders.some((a, i) => holders.some((b, j) => j > i && !G.isAllied(a.id, b.id)));
+    if (hostile) return;
+    if (holders.length === 1) { Game.endMatch(!spectator && holders[0] === p ? 'lunar' : 'lunar_loss', holders[0].id); return; }
+    const w = byPresence(holders)[0];
+    S.endBloc = { ids: holders.map((n) => n.id), moon: true };
+    Game.endMatch(spectator ? 'lunar_loss' : 'lunar_alliance', w.id);
+  };
+  // the hour runs out on the Moon: the alliance holding the most lunar sectors wins
+  Game.tickLunar = function (dt) {
+    const S = G.S;
+    if (S.phase !== 'play') return;
+    S._ruleT = (S._ruleT || 0) + dt;
+    if (S._ruleT < 0.5) return;
+    S._ruleT = 0;
+    Game.checkLunar();
+    if (S.phase !== 'play') return;
+    const left = Game.matchLeft(), p0 = G.player(), p = p0 && p0.alive && S.opts.mode !== 'watch' ? p0 : null;
+    const holders = G.alive().filter((n) => MP.Space.Moon.hasCapital(n));
+    const blocs = Game.blocs(holders), uniq = [];
+    for (const n of holders) { const b = blocs.get(n.id); if (!uniq.includes(b)) uniq.push(b); }
+    const pres = (b) => { let t = 0; for (const id of b) t += MP.Space.Moon.presence(S.nations[id]); return t; };
+    const pB = p ? blocs.get(p.id) : null;
+    const largest = () => { let best = null, bt = -1; for (const b of uniq) { const t = pres(b); if (t > bt || (t === bt && b === pB)) { bt = t; best = b; } } return best; };
+    for (const mark of [180, 60]) {
+      if (left > mark || S.flags['moonWarn' + mark] || !pB) continue;
+      S.flags['moonWarn' + mark] = true;
+      const best = largest();
+      Game.wire('FLASH', best === pB ? `${U.fmtTime(left)} LEFT — YOUR ALLIANCE HOLDS THE MOST OF THE MOON` : `${U.fmtTime(left)} LEFT — ${Game.blocLeader(best).name}${best.size > 1 ? ' AND ITS ALLIES' : ''} HOLD MORE OF THE MOON THAN YOU`, best === pB ? 'good' : 'bad');
+    }
+    if (left <= 0) {
+      const best = largest(), w = Game.blocLeader(best);
+      S.endBloc = { ids: Array.from(best), moon: true, sectors: pres(best), mine: pB ? pres(pB) : 0 };
+      S.endNote = 'The hour ran out on the Moon: the alliance holding the most lunar sectors takes the war.';
+      Game.endMatch(best === pB ? (best.size > 1 ? 'lunar_alliance' : 'lunar') : 'lunar_loss', w.id);
+      return;
+    }
+    S._saveT = (S._saveT || 0) + 0.5;
+    if (S._saveT >= 60 && S.opts.mode !== 'watch') { S._saveT = 0; Game.save(true); }
   };
 
   Game.elapsed = () => (G.S.phase === 'play' || G.S.phase === 'over') ? G.S.t - G.S.playStart : 0;
@@ -668,8 +715,13 @@
     // ---- victory: alliances pool their land ----
     // a solo nation wins at the win %; an alliance (or team) counts its members together, and any bloc
     // that is not yours reaching the win % ends the match. Your own alliance must take the whole world.
-    const pBloc = p && p.alive ? Game.blocOf(p) : null;
+    // A bloc is a chain of alliances — your allies, their allies, and so on — so every nation sits in exactly one,
+    // and a nation that lost Earth but lives on from its lunar capital still belongs to its alliance.
+    const blocs = Game.blocs();
+    const uniq = []; { const seen = new Set(); for (const n of al) { const b = blocs.get(n.id); if (b && !seen.has(b)) { seen.add(b); uniq.push(b); } } }
+    const pBloc = p && p.alive ? blocs.get(p.id) || null : null;
     const blocTiles = (set) => { let t = 0; for (const id of set) t += S.nations[id].tiles; return t; };
+    const lead = (set) => Game.blocLeader(set);
     if (pBloc) {
       const bt = blocTiles(pBloc);
       S.blocPct = 100 * bt / S.landTotal;
@@ -681,57 +733,72 @@
           Game.wire('FLASH', `YOUR ALLIANCE HOLDS ${Math.round(S.blocPct)}% · VICTORY DEMANDS THE WHOLE WORLD`, 'flash');
           Game.notify('alliance.lead', { text: 'Together we hold the line. Victory still demands every last border.', priority: 1 });
         }
-        const outside = al.filter((n) => !pBloc.has(n.id));
-        if (!outside.length) { Game.endMatch('alliance', p.id); return; }
+        if (al.every((n) => pBloc.has(n.id))) { Game.endMatch('alliance', lead(pBloc).id); return; }
       }
     }
-    for (const n of al) {
-      if (pBloc && pBloc.has(n.id)) continue;
-      const bloc = Game.blocOf(n);
-      if (pBloc) { let mine = false; for (const id of bloc) if (pBloc.has(id)) { mine = true; break; } if (mine) continue; }
+    for (const bloc of uniq) {
+      if (bloc === pBloc) continue;
       if (100 * blocTiles(bloc) / S.landTotal >= S.winPct) {
-        Game.wire('FLASH', `${n.name}${bloc.size > 1 ? ' AND ITS ALLIES' : ''} REACH ${S.winPct}% OF THE WORLD`, 'bad');
-        Game.endMatch(p && p.alive ? 'overrun' : 'eliminated', n.id); return;
+        const L = lead(bloc);
+        Game.wire('FLASH', `${L.name}${bloc.size > 1 ? ' AND ITS ALLIES' : ''} REACH ${S.winPct}% OF THE WORLD`, 'bad');
+        Game.endMatch(p && p.alive ? 'overrun' : 'eliminated', L.id); return;
       }
     }
     // last standing
-    if (al.length <= 1) { Game.endMatch(al[0] && al[0].isPlayer ? 'last' : (p && p.alive ? 'last' : 'eliminated')); return; }
-    if (S.opts.mode === 'teams') {
-      const teams = new Set(al.map((n) => n.team));
-      if (teams.size === 1) { Game.endMatch(p && al[0].team === p.team ? 'alliance' : 'eliminated'); return; }
-    }
+    if (al.length <= 1) { Game.endMatch(al[0] && al[0].isPlayer ? 'last' : (p && p.alive ? 'last' : 'eliminated'), al[0] ? al[0].id : 0); return; }
+    // one alliance (or team) is all that is left
+    if (uniq.length === 1 && !pBloc) { Game.endMatch(p && G.isAllied(p.id, al[0].id) && S.opts.mode === 'teams' ? 'alliance' : 'eliminated', lead(uniq[0]).id); return; }
     // the clock is running out: say plainly who would win on time (the largest alliance bloc, not the largest nation)
+    const largest = () => { let best = null, bt = -1; for (const b of uniq) { const t = blocTiles(b); if (t > bt || (t === bt && b === pBloc)) { bt = t; best = b; } } return { best, bt }; };
     const left = Game.matchLeft();
     for (const mark of [180, 60]) {
-      if (left > mark || S.flags['timeWarn' + mark] || !p || !p.alive) continue;
+      if (left > mark || S.flags['timeWarn' + mark] || !pBloc) continue;
       S.flags['timeWarn' + mark] = true;
-      let best = null, bt = -1;
-      for (const n of al) { const b = Game.blocOf(n); const t = blocTiles(b); if (t > bt) { bt = t; best = b; } }
-      if (best && !best.has(p.id)) {
-        const names = Array.from(best).map((id) => S.nations[id].name);
-        const pct = U.fmtPct(100 * bt / S.landTotal), mine = U.fmtPct(100 * blocTiles(Game.blocOf(p)) / S.landTotal);
+      const { best, bt } = largest();
+      if (best && best !== pBloc) {
+        const all = Array.from(best).map((id) => S.nations[id]).sort((a, b) => b.tiles - a.tiles).map((n) => n.name);
+        const names = all.length > 4 ? all.slice(0, 4).concat([`${all.length - 4} MORE`]) : all;
+        const pct = U.fmtPct(100 * bt / S.landTotal), mine = U.fmtPct(100 * blocTiles(pBloc) / S.landTotal);
         Game.wire('FLASH', `${U.fmtTime(left)} LEFT — ${names.join(' + ')} HOLD ${pct} TOGETHER, MORE THAN YOUR ${mine}`, 'bad');
         Game.notify('time.bloc', { text: `${U.fmtTime(left)} left. When time runs out, the largest alliance wins — and ${names.join(', ')} hold ${pct} together, more than our ${mine}. Break their alliance, take their land, or find allies.`, priority: 3 });
       }
     }
     if (left <= 0) {
-      // the largest bloc (a nation and its allies) holds the field when the hour runs out
-      let best = null, bt = -1;
-      for (const n of al) { const b = Game.blocOf(n); const t = blocTiles(b); if (t > bt) { bt = t; best = b; } }
-      const win = p && p.alive && best && best.has(p.id);
-      S.endBloc = best ? { ids: Array.from(best), pct: 100 * bt / S.landTotal, mine: p && p.alive ? 100 * blocTiles(Game.blocOf(p)) / S.landTotal : 0 } : null;
-      Game.endMatch(win ? 'timeout_win' : (p && p.alive ? 'timeout_loss' : 'eliminated')); return;
+      // the largest bloc (a chain of allies) holds the field when the hour runs out
+      const { best, bt } = largest();
+      const win = !!pBloc && best === pBloc;
+      S.endBloc = best ? { ids: Array.from(best), pct: 100 * bt / S.landTotal, mine: pBloc ? 100 * blocTiles(pBloc) / S.landTotal : 0 } : null;
+      Game.endMatch(win ? 'timeout_win' : (p && p.alive ? 'timeout_loss' : 'eliminated'), best ? lead(best).id : 0); return;
     }
     // autosave
     S._saveT = (S._saveT || 0) + 0.5;
     if (S._saveT >= 60 && S.opts.mode !== 'watch') { S._saveT = 0; Game.save(true); }
   };
 
-  Game.blocOf = function (n) {
-    const S = G.S, set = new Set([n.id]);
-    for (const a of n.allies) { const m = S.nations[a]; if (m && m.alive && m.spawned) set.add(a); }
-    if (n.team) for (const m of S.nations) if (m && m.alive && m.spawned && m.team === n.team) set.add(m.id);
-    return set;
+  // alliance blocs: chains of alliances (your allies, their allies, and so on) plus teams. Every nation in `list`
+  // (default: every living nation) is in exactly one bloc; the result maps nation id -> its bloc (a shared Set).
+  Game.blocs = function (list) {
+    const S = G.S, nations = list || G.alive(), inList = new Set(nations.map((n) => n.id)), of = new Map(), byTeam = new Map();
+    for (const n of nations) if (n.team) { if (!byTeam.has(n.team)) byTeam.set(n.team, []); byTeam.get(n.team).push(n); }
+    for (const n of nations) {
+      if (of.has(n.id)) continue;
+      const set = new Set([n.id]), q = [n];
+      of.set(n.id, set);
+      const link = (m) => { if (m && inList.has(m.id) && !of.has(m.id)) { set.add(m.id); of.set(m.id, set); q.push(m); } };
+      while (q.length) {
+        const a = q.pop();
+        for (const id of a.allies) link(S.nations[id]);
+        if (a.team) for (const m of byTeam.get(a.team)) link(m);
+      }
+    }
+    return of;
+  };
+  Game.blocOf = (n) => Game.blocs().get(n.id) || new Set([n.id]);
+  // the nation that leads a bloc: its largest member (Moon presence breaks ties once Earth is gone)
+  Game.blocLeader = function (set) {
+    const S = G.S; let b = null, bs = -1;
+    for (const id of set) { const m = S.nations[id]; const sc = m.tiles + (MP.Space ? MP.Space.Moon.presence(m) * 0.001 : 0); if (sc > bs) { bs = sc; b = m; } }
+    return b;
   };
 
   // ---------------- ending ----------------
@@ -740,15 +807,17 @@
     last: { title: 'LAST STANDING', win: true, line: 'end.victory', desc: 'Every other flag came down. Yours is the only one left on the wire.' },
     timeout_win: { title: 'TIMEKEEPER', win: true, line: 'end.timeout_win', desc: 'When the hour ran out, you and your allies held more of the world than any other alliance.' },
     alliance: { title: 'COALITION', win: true, line: 'end.alliance_win', desc: 'Every surviving nation answers to your alliance.' },
-    council: { title: 'MIDNIGHT ACCORD', win: null, line: 'end.council', desc: 'The Council ended the war on paper. The largest nation signs first.' },
+    council: { title: 'MIDNIGHT ACCORD', win: null, line: 'end.council', desc: 'The Council ended the war on paper. The largest alliance signs first.' },
     winter: { title: 'TOTAL NUCLEAR WINTER', win: false, line: 'end.winter', desc: 'Thirty years of ash, and no flag left on the Moon. There is no winner.' },
     lunar: { title: 'LUNAR SOVEREIGN', win: true, line: 'end.victory', desc: 'Earth froze under thirty years of ash. Your capital on the Moon carried the nation through.' },
+    lunar_alliance: { title: 'LUNAR COALITION', win: true, line: 'end.alliance_win', desc: 'Earth froze under thirty years of ash. You and your allies hold every capital left on the Moon.' },
     lunar_loss: { title: 'MOONFALL', win: false, line: 'end.defeat', desc: 'Earth froze, and another flag rules the Moon.' },
     eliminated: { title: 'FALLEN', win: false, line: 'end.defeat', desc: 'Your nation has been erased from the map.' },
     overrun: { title: 'OUTPACED', win: false, line: 'end.defeat', desc: 'Another power — and its allies — claimed the world first.' },
     timeout_loss: { title: 'OUTLASTED', win: false, line: 'end.timeout_loss', desc: 'You survived the hour — but when time ran out, another alliance held more of the world than yours.' },
     resign: { title: 'WITHDRAWAL', win: false, line: 'end.resign', desc: 'You signed the instrument of surrender.' },
     surrender: { title: 'CAPITULATION', win: false, line: 'end.defeat', desc: 'A missile found your capital, and your government signed the surrender.' },
+    observed: { title: 'THE WAR IS DECIDED', win: null, line: 'end.observed', desc: 'You watched it from the gallery. The world has its answer.' },
   };
 
   Game.endMatch = function (kind, winnerId) {
@@ -757,8 +826,23 @@
     S.phase = 'over';
     const p = G.player();
     const al = G.alive().sort((a, b) => b.tiles - a.tiles);
+    // the Council's accord: the largest alliance signs first, so you win if your bloc holds the most land
+    if (kind === 'council' && al.length) {
+      const blocs = Game.blocs(), seen = new Set(); let best = null, bt = -1;
+      const pB = p && p.alive ? blocs.get(p.id) : null;
+      for (const n of al) { const b = blocs.get(n.id); if (seen.has(b)) continue; seen.add(b); let t = 0; for (const id of b) t += S.nations[id].tiles; if (t > bt || (t === bt && b === pB)) { bt = t; best = b; } }
+      S.endBloc = { ids: Array.from(best), pct: 100 * bt / S.landTotal, mine: 0 };
+      if (pB) { let t = 0; for (const id of pB) t += S.nations[id].tiles; S.endBloc.mine = 100 * t / S.landTotal; }
+      S.councilWin = !!pB && best === pB;
+      winnerId = winnerId || Game.blocLeader(best).id;
+    }
+    // spectators (watch mode, or watching on after you fell) get the result, not a defeat screen
+    const already = !!S.recorded;
+    if (S.opts.mode === 'watch' && kind !== 'winter') kind = 'observed';
+    // the war ended while your resistance was still in the field
+    if (kind === 'eliminated' && p && !p.alive && S.resist && !S.endNote) S.endNote = 'Your resistance was still in the field when the war was decided.';
     let win = Game.ENDINGS[kind].win;
-    if (kind === 'council') win = !!(p && p.alive && al[0] && al[0].id === p.id);
+    if (kind === 'council') win = !!S.councilWin;
     S.ending = kind; S.won = !!win;
     S.winner = winnerId || (al[0] ? al[0].id : 0);
     Game.notify(Game.ENDINGS[kind].line, {});
@@ -767,7 +851,7 @@
     Game.clearSave();
     const cc = document.getElementById('h-council'); if (cc) cc.style.display = 'none';
     const result = MP.Menu ? MP.Menu.recordMatch(S, kind, !!win) : null;
-    setTimeout(() => MP.HUD.showEnd(kind, !!win, result), kind === 'winter' ? 2600 : 900);
+    setTimeout(() => MP.HUD.showEnd(kind, !!win, already ? null : result), kind === 'winter' ? 2600 : 900);
   };
 
   Game.resign = function () {

@@ -847,6 +847,11 @@
       'The coalition holds the world. We won together.',
       'Victory with allies. Remember who stood with us.',
     ], { intr: true }),
+    'end.observed': D(2, 10, [
+      'That settles it. Logging the result.',
+      'The war is decided. Closing the observer channel.',
+      'Final positions recorded. Good watching.',
+    ], { intr: true }),
     'end.council': D(2, 10, [
       'The Council has decided the outcome.',
       'A Council resolution ends the war.',
