@@ -17,7 +17,10 @@
     let c = D.baseCount + Math.floor(Math.sqrt(Math.max(0, n.tiles)) * D.perSqrtTiles) + (n.divExtra || 0);
     if (G.has(n, 'generalStaff')) c += 3;
     if (G.has(n, 'reservePool')) c += 2;
-    return Math.min(D.maxCount + (n.divExtra || 0), c);
+    if (G.has(n, 'divBonus')) c += G.mod(n, 'divBonus');          // Honor-First: 2 more divisions
+    c = Math.min(D.maxCount + (n.divExtra || 0) + (G.has(n, 'divBonus') ? G.mod(n, 'divBonus') : 0), c);
+    if (G.has(n, 'divCount')) c = Math.max(1, Math.round(c * G.mod(n, 'divCount'))); // Nuclear-First: half the divisions
+    return c;
   };
   Div.maxSize = function (n, d) {
     const inf = (D.infSize + D.infCapShare * (n.cap || C.CAP_BASE)) * (1 + 0.3 * (n.divLevel || 0));
@@ -25,13 +28,16 @@
   };
   Div.power = function (d) {
     const n = G.S.nations[d.owner];
-    let mul = d.type === 'arm' ? D.armorPower : D.infPower + (D.gearBonus[d.gear] || 0);
+    // drones: a drone hub in range doubles the swarm (and Drone Corps adds 15%)
+    let mul = d.type === 'arm' ? D.armorPower : D.infPower + (D.gearBonus[d.gear] || 0) * (d.gear === 'drones' && d.hubs ? 2 : 1);
+    if (d.gear === 'drones') mul *= G.mod(n, 'droneDiv');
     if (d.type === 'inf') mul *= G.mod(n, 'infPower');
     if (d.trainedFull) mul *= G.has(n, 'veteran') ? 2.4 : D.trainedMul;
     if (!d.supplied) mul *= G.has(n, 'fieldDepot') ? 0.85 : D.unsupplied;
     return d.size * mul;
   };
-  Div.radius = (d) => (d.type === 'arm' ? D.armorRadius : D.radius) * G.mod(G.S.nations[d.owner], 'divRadius');
+  // drone hubs in range push a drone division's harassment 25% further each (stackable, up to 3 hubs)
+  Div.radius = (d) => (d.type === 'arm' ? D.armorRadius : D.radius) * G.mod(G.S.nations[d.owner], 'divRadius') * (d.gear === 'drones' && d.hubs ? Math.pow(1.25, d.hubs) : 1);
 
   function spawnDiv(n, type) {
     const S = G.S;
@@ -139,7 +145,9 @@
       for (const d of divs) {
         const ms = Div.maxSize(n, d);
         d.supplied = supplyCheck(n, d);
-        if (d.size < ms && d.supplied && n.troops > 1000) { const add = Math.min(ms - d.size, ms * refill * (d.size < ms * 0.2 ? 4 : 1), n.troops * 0.02); d.size += add; n.troops -= add; }
+        d.hubs = MP.Emp && n.st.drone && n.st.drone.length ? MP.Emp.hubsAt(n, d.x, d.y) : 0;
+        const rf = refill * (d.gear === 'drones' && d.hubs ? 1.5 : 1);          // drone hub: swarms refilled 50% faster
+        if (d.size < ms && d.supplied && n.troops > 1000) { const add = Math.min(ms - d.size, ms * rf * (d.size < ms * 0.2 ? 4 : 1), n.troops * 0.02); d.size += add; n.troops -= add; }
         if (d.training) {
           d.trained += 1 / (D.trainTime * G.mod(n, 'trainTime'));
           if (d.trained >= 1) { d.trained = 1; d.training = false; d.trainedFull = true; if (n.isPlayer) MP.FX.ping(d.x, d.y, [255, 210, 31]); }
@@ -637,6 +645,7 @@
   };
   Div.raiseCost = (n) => Math.round(D.raiseCost * ((n.divExtra || 0) + 1) * G.mod(n, 'divCost'));
   Div.raise = function (n) {
+    if (G.has(n, 'noRaise')) return { ok: false, reason: 'Nuclear-First, Men-Second cannot raise new divisions' };
     const c = Div.raiseCost(n);
     if (n.credits < c) return { ok: false, reason: `A new division costs ${U.fmtK(c)} credits` };
     n.credits -= c; n.divExtra = (n.divExtra || 0) + 1;

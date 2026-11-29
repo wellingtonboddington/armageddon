@@ -21,6 +21,8 @@ An original, fully offline real-time grand strategy game in a single HTML file. 
   - Ports run trade ships.
   - Enrichment plants only work on free deposits. Without one, uranium caps at 200.
   - Placing a building on one of your own of the same type upgrades it.
+  - **MG placements** (`9`): place one, then aim its cone of fire with the mouse (it never turns afterwards). Enemies invading through the cone advance 15% slower, lose 25% more troops, and what they take stays fresh 2× longer; 30 s of continuous fire turns dug-in enemy ground in the cone fresh. They also shoot down drone swarms. Up to level 3 (cone 20% longer and wider, +5% to both effects per level). Cost 1,000, +1,000 per MG placed or upgraded.
+  - **Drone hubs** (`0`): drone divisions in the zone (100 tiles, +10/level) refill 50% faster, get twice the drone bonus and 25% more reach (stacks). When the enemy front or divisions come within 50 tiles, swarms fly slowly to the target and burst for 2 s over 10 tiles (+5/level, max 50): enemy divisions lose 25%, and for 10 s enemies there are slowed by 25% and lose 25% more troops. +1 swarm per level, 30 s cooldown, up to 3 stack on one target. Click a hub to set its target priority (front, divisions, buildings) and spread/stack.
 - **Land war:**
   - Dug-in land (plain, solid colour) costs ×2 troops to take; fresh land (wide diagonal bands) is soft.
   - Forts make attackers pay ×5 troops and advance ×3 slower. Their range doubles per level. Fortress forts keep a 50-tile range but every level adds ×5 cost and ×3 slow (up to ×15 / ×15); Trench forts reach 100 tiles at most and go up to ×7 / ×7.
@@ -37,6 +39,7 @@ An original, fully offline real-time grand strategy game in a single HTML file. 
   - A stack (up to 3 on one spot): the front division digs in 33% faster and attacks advance 10% faster; attackers pay 25% more troops and the defender loses ground 25% slower.
   - Divisions that were on the line before the enemy invaded defend 15% better and give ground 15% slower. That holds if you pressed `T` while the enemy wasn't attacking, including in a pause between their attacks.
   - The enemy sees divisions that are training or moving on your shared border, and you see theirs.
+  - **Outnumbering counts troop-loss buffs.** Attacking with 11.5k into ground that makes you lose 25% more means you fight like 9.2k, so a 10k defender outnumbers you. The side that outnumbers this way pays 8% less per tile; the other side pays 8% more. Blitzkrieg swings harder (25% fewer losses when it outnumbers, 50% more when it doesn't). Each attack row shows ▲/▼ and the effective ratio.
   - Front lines show each side's committed troops, as in war-map animations. The attacker's number appears as soon as they attack; a defender's number appears only once they commit troops (the DEFEND button on incoming attacks). Large cut-off pockets show "N Encircled" before they fall.
 - **Navy:** warships run on patrol fuel, hunt transports and warships, and capture trade ships as prizes. Transports land troops on marked coasts.
 - **Strategic weapons:** Airstrike, Tactical, Hypersonic, ICBM, MIRV (splits into 5 warheads), Orbital and EMP. Each is researched once, then fired from silos; `LAUNCH ALL` fires every ready silo.
@@ -55,12 +58,13 @@ An original, fully offline real-time grand strategy game in a single HTML file. 
   - Victory pools alliance land. Any bloc that isn't yours reaching the win % ends the match; your own alliance has to take the whole world.
   - **TARGET** (radial menu) marks an enemy for your allies and party to focus.
   - **Ask Troops / Ask Credits** requests aid from an ally, who may say no.
-- **Doctrines:** all unlocked from the start. New ones are Trench Warfare ("Fight me like a man.") and Blitzkrieg; Scorched Earth and Homeland were reworked. Land a Homeland nation takes back from its original territory digs in at once; land a Scorched Earth nation retakes digs in after 5 s. Fortress and Trench Warfare forts cost half; Fortress fort upgrades always cost what your first fort did. A fort Scorched Earth loses becomes an inverse fort: inside its old range Scorched Earth pays 75% fewer troops and moves 3× faster. Scorched Earth pockets never surrender and cost ×5 to crush, and so does all its land once its capital has fallen.
-- **Skill tree:** 50 skills in 6 branches, including a DIVISIONS branch; each level grants 1 point, and respec is free.
+- **Doctrines:** all unlocked from the start. New ones are Trench Warfare ("Fight me like a man."), Blitzkrieg, **Nuclear-First, Men-Second** (replaces First Strike: starts with a silo, uranium-only nukes, cheaper and faster research, +30% capital-surrender chance against every doctrine; smaller army that cannot be raised, 15% more losses), **Honor-First** (no instant surrender from capital strikes, bigger and faster-growing army, 2 more divisions; nuclear weapons and research cost more), **Swarm Doctrine** (cheaper hubs, extra swarm), **Attrition** (enemies lose 20% more on your soil, stronger cheaper MGs) and **Partisan War** (enemies holding your homeland bleed troops, pockets hold out). Industrialist: every non-combat building costs 25% less and +15% income. Scorched Earth and Homeland were reworked. Land a Homeland nation takes back from its original territory digs in at once; land a Scorched Earth nation retakes digs in after 5 s. Fortress and Trench Warfare forts cost half; Fortress fort upgrades always cost what your first fort did. A fort Scorched Earth loses becomes an inverse fort: inside its old range Scorched Earth pays 75% fewer troops and moves 3× faster. Scorched Earth pockets never surrender and cost ×5 to crush, and so does all its land once its capital has fallen.
+- **Skill tree:** 70 skills in 7 branches, including DIVISIONS and ENGINEERING; each level grants 1 point, and respec is free.
 - **Features original to this game:** doctrines with field directives, supply lines, the Global Council (resolutions put to a vote), EMP strikes, drifting weather fronts, and pause / 1–4× speed / save & resume.
 - **VESPER:** your intelligence advisor, an original character with procedural pixel art. She speaks in a female browser voice (Web Speech API) with typed briefings, in the menu and in matches. Sound cues play when speech is unavailable.
 - **Sound:** all sound is synthesised with the Web Audio API: UI, hover ticks, building, invasions, radar, launches, sirens, detonations, naval alerts, ambience and menu music.
-- **Progression:** levels, ranks, daily and weekly missions, scrap, an armory of cosmetics, 5 loadouts, 20 commendations and 8 endings.
+- **Progression:** levels, ranks, daily and weekly missions, scrap, an armory of cosmetics, 5 loadouts, 20 commendations and 9 endings. XP and scrap rewards are doubled, and a win is an instant level-up that keeps the XP you already had inside the level.
+- **Nuked ground** shows a fading nuclear symbol for as long as its fallout lasts.
 
 ## Controls
 
@@ -71,6 +75,7 @@ An original, fully offline real-time grand strategy game in a single HTML file. 
 | Right click | Cancel the current mode / set a selected warship's patrol |
 | Drag / wheel / minimap | Pan / zoom / jump |
 | `1`–`8` | City, Port, Factory, Hub, Enrichment, Fort, Warship, Silo |
+| `9` / `0` | MG Placement (click, then aim) / Drone Hub (click a hub to set targets) |
 | `R` / `F` | Send an armoured / infantry division to the spot under the cursor (again = stack) |
 | `T` | Whole army to the front with the nation under the cursor; again = stand down |
 | Click a division flag | Select it (Shift adds); then click enemy land = objective, an enemy flag = engage, your land = move — no troops are sent |

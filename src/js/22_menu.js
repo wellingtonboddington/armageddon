@@ -210,9 +210,10 @@
     const p = MP.G.player();
     const alive = !!(p && p.alive && kind !== 'resign' && kind !== 'winter');
     st.finalPct = p ? 100 * p.tiles / S.landTotal : 0;
-    let xp = 60 + Math.round(st.peakPct * 18) + st.eliminated * 40 + st.capitals * 25 + st.intercepted * 10 + (alive ? 120 : 0) + (win ? 400 : 0);
-    let scrap = 20 + (win ? 60 : 0) + st.eliminated * 5;
-    if (watch) { xp = 30; scrap = 5; }
+    // rewards are doubled (XP and scrap, including missions)
+    let xp = 2 * (60 + Math.round(st.peakPct * 18) + st.eliminated * 40 + st.capitals * 25 + st.intercepted * 10 + (alive ? 120 : 0) + (win ? 400 : 0));
+    let scrap = 2 * (20 + (win ? 60 : 0) + st.eliminated * 5);
+    if (watch) { xp = 60; scrap = 10; }
     // missions
     const done = [];
     if (!watch) {
@@ -221,7 +222,7 @@
         const def = DAILY_POOL.find((d) => d.id === m.id);
         const v = def.stat(st, S, alive);
         m.progress = def.single ? Math.max(m.progress, v >= m.n ? m.n : 0) : Math.min(m.n, m.progress + v);
-        if (m.progress >= m.n) { m.done = true; scrap += m.reward; done.push(def.text(m.n)); }
+        if (m.progress >= m.n) { m.done = true; scrap += m.reward * 2; done.push(def.text(m.n)); }
       }
       for (const m of P.missions.weekly) {
         if (m.done) continue;
@@ -229,7 +230,7 @@
         if (m.id === 'w_play') m.progress++;
         if (m.id === 'w_end') m.progress += st.eliminated;
         if (m.id === 'w_survive' && alive) m.progress++;
-        if (m.progress >= def.target) { m.progress = def.target; m.done = true; scrap += def.reward; done.push(def.text); }
+        if (m.progress >= def.target) { m.progress = def.target; m.done = true; scrap += def.reward * 2; done.push(def.text); }
       }
     }
     // stats
@@ -268,12 +269,14 @@
       award('winter', kind === 'winter');
     } else award('observer', true);
     // level
+    // a win is an instant level-up that keeps the XP you already had inside the level; then the match XP is added
+    let leveled = false, winLevel = false;
+    if (win && !watch) { P.level++; leveled = true; winLevel = true; }
     P.xp += xp; P.scrap += scrap;
-    let leveled = false;
     while (P.xp >= xpNeed(P.level)) { P.xp -= xpNeed(P.level); P.level++; leveled = true; }
     Menu.lastResult = { kind, win };
     Menu.save();
-    const res = { xp, scrap, level: P.level, levelPct: 100 * P.xp / xpNeed(P.level), leveled, missions: done, newEnding, commends };
+    const res = { xp, scrap, level: P.level, levelPct: 100 * P.xp / xpNeed(P.level), leveled, winLevel, missions: done, newEnding, commends };
     S.recordResult = res;
     return res;
   };
@@ -863,10 +866,12 @@
       <h4>DEFENCES</h4><p>Each defence level adds one more interception shot — nothing else. Each type covers specific warheads: <b>SAM</b> ${Object.entries(def('sam').vs).map(([k, v]) => k + ' ' + Math.round(v * 100) + '%').join(', ')} · <b>ABM</b> ${Object.entries(def('abm').vs).map(([k, v]) => k + ' ' + Math.round(v * 100) + '%').join(', ')} · <b>Laser</b> ${Object.entries(def('laser').vs).map(([k, v]) => k + ' ' + Math.round(v * 100) + '%').join(', ')} · <b>Aegis Net</b> ${Object.entries(def('aegis').vs).map(([k, v]) => k + ' ' + Math.round(v * 100) + '%').join(', ')}. <b>Radar</b> sees launches early; the earlier the warning, the better every interception roll (×${C.WARN.minF} with no warning up to ×${C.WARN.maxF}).</p>
       <h4>DIPLOMACY</h4><p>Alliances share no friendly fire; up to ${C.ALLIANCE_MAX} allies — or bring a party of ${C.PARTY_MAX} bots and forfeit alliances. Bots judge your offers by your position: strength, borders, shared enemies, betrayals. Truces last 3:00. Betrayal is rare but real. Embargoes stop convoys and trade ships.</p>
       <h4>NEW IN MIDNIGHT PROTOCOL</h4><p><b>Doctrines & field directives</b> · <b>Supply lines</b> · <b>Global Council</b> votes every ${C.COUNCIL_INTERVAL / 60} minutes · <b>EMP strikes</b> · <b>Weather fronts</b> · <b>Pause, 1–4× speed and save/resume</b>.</p>
+      <h4>MG PLACEMENTS (9) & DRONE HUBS (0)</h4><p><b>MG placement</b> — click a spot, then move the mouse to aim its cone of fire and click again; it never turns afterwards. Enemies invading through the cone advance 15% slower, lose 25% more troops, and whatever they take stays fresh 2× longer; after 30 s of continuous fire, dug-in enemy ground in the cone turns fresh. MGs also shoot down drone swarms. Upgrades (max level 3) make the cone 20% longer and wider and add 5% to both effects. Cost 1,000, +1,000 for every MG placed or upgraded. <b>Drone hub</b> — drone divisions within its zone (100 tiles, +10 per level) refill 50% faster, get twice the drone bonus and reach 25% further (stacks). When the enemy front or enemy divisions come within 50 tiles it launches swarms (30 s cooldown each) that fly slowly to the target and burst for 2 s over 10 tiles (+5 per level, max 50): enemy divisions there lose 25% of their strength, and for 10 s enemies there are slowed by 25% and lose 25% more troops. Each level adds a swarm (up to 3 can stack on one target). Click your hub to choose its targets.</p>
+      <h4>OUTNUMBERING</h4><p>Troop-loss buffs decide who really outnumbers whom. If you attack with 11.5k into a nation whose ground makes you lose 25% more, you fight like 9.2k — and their 10k outnumbers you. The side that outnumbers this way pays less per tile (−8%); the side that doesn't pays more (+8%). Blitzkrieg swings harder: 25% fewer losses when it outnumbers, 50% more when it doesn't. Each attack row shows ▲ (you outnumber) or ▼ with the effective ratio.</p>
       <h4>CAPITAL STRIKES</h4><p>A missile on a capital shakes the nation's <b>morale</b> (slower recruiting, costlier attacks, softer land). Half the time the government <b>surrenders on the spot</b> and the attacker takes everything. Otherwise the capital lies in ruins — it is not moved — and must be <b>rebuilt within 3:00</b> (the REBUILD button at the top) or the nation surrenders to whoever hit it.</p>
       <h4>DIVISIONS</h4><p>Divisions are buffs on the land where they stand. Hover your front line and press <b>R</b> to send an armoured division there, or <b>F</b> for an infantry division — they move up and make attacks through that spot cheaper and faster, and defence there tougher. Press R or F again on the same spot to <b>stack</b> (up to 3). <b>T</b> sends the whole army along the front with the nation under the cursor; T again stands down. Right-click a flag to send it back to reserve. The <b>DIVISIONS</b> panel (left) shows your armour and infantry, and has TRAIN ALL, UPGRADE and +1 DIVISION.</p>
       <h4>BATTLE PLANS</h4><p><b>Click a flag</b> to select it (shift-click adds more). With divisions selected a click is an order and never sends troops: click <b>enemy land</b> to give them an <b>objective</b>, click an <b>enemy division's flag</b> to <b>engage</b> it (they hunt it and fight it when in reach), or click your land to move them. Divisions always stand on your side of the line and move up as it advances. Pick an <b>attack plan</b> in the DIVISIONS panel — <b>SPEARHEAD</b> drives hard at your objectives, <b>BROAD</b> pushes evenly and 8% cheaper, <b>ENCIRCLE</b> sends two prongs behind both ends of the front to close a pocket, <b>HOLD</b> digs in (+15% defence) — then press <b>X</b> (EXECUTE PLAN): one attack with your attack % goes in and follows the plan by itself.</p><p>Your army fights as divisions — infantry (with artillery or drones) and armour (tanks or motorised; a few hundred men that push like thousands, 30% faster, +20% in breakthroughs). They draw on your troop pool, need supply from factories and logistics hubs in range, and change the fight wherever they stand — the gaps between them are real. They stay hidden until you press <b>T</b>, attack or defend; when you are invaded they rush to the line. Press <b>T</b> on a neighbour to man that front: train (×2 once fully trained), upgrade, raise more, or move them by clicking a flag and then your land. A division right behind another stacks (max 3): the lead pushes 10% faster, digs in 33% faster, and the enemy pays 25% more and gains ground 25% slower against it. Divisions already on the line before an enemy attacks defend 15% better. More territory means more divisions; credits make them bigger. <b>RECALL</b> or T again stands them down — a manned front leaves your other borders bare.</p>
-      <h4>KEYS</h4><p>R send armour · F send infantry · T whole army to a front · X execute plan · click a flag = select · 1–8 build · K G Y U J defences (K radar) · Z N H I M O E weapons · L launch-all · Space pause · C find capital · WASD/arrows pan · wheel zoom · Esc cancel/settings · +/− attack ratio</p></div>`);
+      <h4>KEYS</h4><p>R send armour · F send infantry · T whole army to a front · X execute plan · click a flag = select · 1–8 build · 9 MG placement · 0 drone hub · K G Y U J defences (K radar) · Z N H I M O E weapons · L launch-all · Space pause · C find capital · WASD/arrows pan · wheel zoom · Esc cancel/settings · +/− attack ratio</p></div>`);
   };
 
   Menu.openSettings = function (inMatch) {

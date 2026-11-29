@@ -145,6 +145,8 @@
   };
   const BUILD_DESC = {
     city: 'Raises your troop cap by 25k per level. Convoys stop here.',
+    mg: 'Place it, then aim its cone of fire (it never turns). Enemies invading through the cone advance 15% slower, lose 25% more troops, and what they take stays fresh 2× longer; 30 s of continuous fire makes dug-in enemy ground fresh. Shoots down drone swarms. Upgrades (max 3): cone 20% longer and wider, +5% slow and losses each.',
+    drone: 'Drone divisions within ' + C.DRONE.zone + ' tiles get swarms refilled 50% faster, twice the drone bonus and 25% more reach (stacks). When the enemy front or enemy divisions come within ' + C.DRONE.trigger + ' tiles it launches a swarm that bursts over a ' + C.DRONE.aoe + '-tile area for 2 s: enemies there take 25% losses and are slowed, bleed and shaken for 10 s. Each level: +1 swarm, +5 tiles burst, +10 tiles range. Click it to set targets.',
     port: 'Coastal only. Sends trade ships to friendly ports and builds warships. Convoys stop here.',
     factory: 'Sends convoys to cities, ports and factories within ' + C.FACTORY_RANGE + ' tiles — income for both ends. Each level doubles convoys and gold.',
     hub: 'Links factories, cities and ports within ' + C.HUB_RANGE + ' tiles with white roads: convoys 25% faster and reach two stops.',
@@ -155,7 +157,7 @@
   };
   function buildTip(type) {
     const p = G.player(); const c = p ? G.structCost(p, type) : { credits: C.BUILD[type].base, u: C.BUILD[type].u };
-    const up = p && type === 'fort' && G.has(p, 'fortFlat') ? G.structCost(p, type, true) : null;
+    const up = p && (type === 'fort' || type === 'mg') && G.has(p, 'fortFlat') ? G.structCost(p, type, true) : null;
     return `<b>${C.BUILD[type].name}</b> <span class="dim">[${C.BUILD[type].key}]</span><br>${BUILD_DESC[type] || defDesc(type)}<br><span class="y">${U.fmtK(c.credits)} credits${c.u ? ' · ' + c.u + ' U' : ''}</span> <span class="dim">· place on your own to upgrade${up ? ' (always ' + U.fmtK(up.credits) + ')' : ''}</span>`;
   }
   function defDesc(type) {
@@ -314,6 +316,24 @@
     if (S.phase === 'spawn') { MP.Game.playerSpawn(H.t, e.shiftKey); return; }
     if (!p.alive) return;
     const mode = HUD.mode;
+    if (mode && mode.kind === 'build' && mode.type === 'mg') {
+      // MG placement: first click picks the spot, then the mouse aims the cone of fire; the second click fixes it
+      if (mode.aimTile == null) {
+        const chk = MP.Eco.checkPlace(p, 'mg', H.t);
+        if (chk.ok && chk.upgrade) { const s = MP.Eco.place(p, 'mg', H.t); if (s && !e.shiftKey) HUD.clearMode(); return; }
+        if (!chk.ok) { MP.SFX.play('error'); HUD.toast(chk.reason, 'bad'); return; }
+        if (!MP.Eco.canAfford(p, 'mg')) { MP.SFX.play('error'); HUD.toast('Not enough credits', 'bad'); return; }
+        mode.aimTile = chk.tile; MP.SFX.play('click');
+        HUD.banner(`<img class="ico" src="${MP.Icons.url('mg', '#ffd21f', 32)}"> Move the mouse to aim the cone of fire, then click to fix it — it can never turn afterwards · Esc cancels`);
+        return;
+      }
+      const tx = mode.aimTile % World.W + 0.5, ty = ((mode.aimTile / World.W) | 0) + 0.5;
+      const aim = Math.atan2(H.wy - ty, H.wx - tx);
+      const s = MP.Eco.place(p, 'mg', mode.aimTile, false, { aim });
+      mode.aimTile = null;
+      if (s && !e.shiftKey) HUD.clearMode(); else HUD.banner(`<img class="ico" src="${MP.Icons.url('mg', '#ffd21f', 32)}"> Place MG Placement`);
+      return;
+    }
     if (mode && mode.kind === 'build') {
       const s = MP.Eco.place(p, mode.type, H.t);
       if (s && !e.shiftKey) HUD.clearMode();
@@ -343,6 +363,8 @@
         MP.SFX.play('click'); HUD.syncDivSel(); return;
       }
       const sel = HUD.selectedDivs();
+      const hs0 = MP.Render.hoverStruct;
+      if (!sel.length && hs0 && hs0.owner === p.id && hs0.type === 'drone') { HUD.openDronePanel(hs0); return; }
       if (sel.length) {
         const foe = HUD.foeDivAt(p, H.sx, H.sy);
         let r;
@@ -433,7 +455,7 @@
     MP.SFX.play('open');
     HUD.syncSlots();
   };
-  HUD.clearMode = function () { HUD.mode = null; HUD.banner(null); HUD.syncSlots(); MP.SFX.play('close'); HUD.renderDivs && HUD.renderDivs(true); };
+  HUD.clearMode = function () { if (HUD.mode) HUD.mode.aimTile = null; HUD.mode = null; HUD.banner(null); HUD.syncSlots(); MP.SFX.play('close'); HUD.renderDivs && HUD.renderDivs(true); };
   HUD.banner = function (html, kind) {
     const b = els['h-banner'];
     if (!html) { b.style.display = 'none'; return; }
@@ -607,6 +629,34 @@
       <div class="ni-list"><span>At war with</span>${wars.length ? wars.slice(0, 8).map((a) => U.esc(a.name)).join(', ') : '<i class="dim">nobody</i>'}</div>`);
   };
 
+  // ---------------- drone hub panel ----------------
+  HUD.openDronePanel = function (s) {
+    const S = G.S, E = MP.Emp;
+    HUD.modal('<div id="dh-body"></div>', (box, close) => {
+      const body = box.querySelector('#dh-body');
+      const render = () => {
+        if (!S.structs.includes(s)) { close(); return; }
+        const slots = E.hubSwarms(s), cds = s.cds || [], ready = Array.from({ length: slots }, (_, i) => (cds[i] || 0) <= S.t).filter(Boolean).length;
+        const P = [['front', 'FRONTLINE', 'Burst over the enemy front nearest the hub'], ['divisions', 'DIVISIONS', 'Hunt enemy divisions'], ['buildings', 'BUILDINGS', 'Hit enemy forts, MG placements, drone hubs, defences and silos']];
+        body.innerHTML = `<div class="mh"><span class="tag">DRONE HUB · LEVEL ${s.level}</span><h2>SWARM CONTROL</h2>
+          <p class="dim">${ready}/${slots} swarm${slots > 1 ? 's' : ''} ready · burst ${Math.round(E.hubAoe(s))} tiles · launches when the enemy is within ${E.hubTrigger(s)} tiles · reach ${E.hubReach(s)} · supports drone divisions within ${E.hubZone(s)} tiles</p></div>
+          <h4>TARGET PRIORITY</h4><div class="row-btns">${P.map(([id, l, t]) => `<button class="btn ${s.prio === id || (!s.prio && id === 'front') ? 'on' : ''}" data-prio="${id}" title="${t}">${l}</button>`).join('')}</div>
+          <h4>SWARMS</h4><div class="row-btns"><button class="btn ${s.mode !== 'stack' ? 'on' : ''}" data-mode="spread" title="Each swarm takes a different target">SPREAD</button><button class="btn ${s.mode === 'stack' ? 'on' : ''}" data-mode="stack" title="Up to 3 swarms hit the same target together">STACK (MAX 3)</button></div>
+          <p class="dim small">Swarms fly slowly and can be shot down by enemy MG placements on the way. Build on the hub again to upgrade it.</p>`;
+      };
+      render();
+      const iv = setInterval(render, 1000);
+      box.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-prio],[data-mode]'); if (!b) return;
+        if (b.dataset.prio) s.prio = b.dataset.prio;
+        if (b.dataset.mode) s.mode = b.dataset.mode;
+        MP.SFX.play('toggle'); render();
+      });
+      const obs = new MutationObserver(() => { if (!document.body.contains(box)) { clearInterval(iv); obs.disconnect(); } });
+      obs.observe(document.getElementById('modal-root'), { childList: true });
+    });
+  };
+
   // ---------------- divisions: R armour · F infantry · T whole army · selection orders · X execute ----------------
   HUD.divSel = new Set();
   HUD.selectedDivs = function () { const p = G.player(); return p && p.divs ? p.divs.filter((d) => HUD.divSel.has(d.id)) : []; };
@@ -738,7 +788,7 @@
       <div class="dv-btns">
         <button class="btn sm" data-fa="train" ${untrained && p.credits >= tc ? '' : 'disabled'} title="Fully trained divisions count double. Only divisions that are not trained yet can be trained.">TRAIN ALL · ${untrained ? U.fmtK(tc) : training ? training + ' TRAINING' : 'DONE'}</button>
         <button class="btn sm" data-fa="upgrade" ${!maxed && p.credits >= uc ? '' : 'disabled'} title="Every division gets bigger and stronger">${maxed ? 'MAX LEVEL' : 'UPGRADE · ' + U.fmtK(uc)}</button>
-        <button class="btn sm" data-fa="raise" ${p.credits >= rc ? '' : 'disabled'} title="Raise one more division">+1 DIVISION · ${U.fmtK(rc)}</button>
+        <button class="btn sm" data-fa="raise" ${p.credits >= rc && !G.has(p, 'noRaise') ? '' : 'disabled'} title="${G.has(p, 'noRaise') ? 'Nuclear-First, Men-Second cannot raise new divisions' : 'Raise one more division'}">${G.has(p, 'noRaise') ? 'NO NEW DIVISIONS' : '+1 DIVISION · ' + U.fmtK(rc)}</button>
       </div>
       <div class="dv-plan"><span class="lbl">ATTACK PLAN</span>${[['spearhead', 'SPEARHEAD', 'Attacks drive hard at your objectives'], ['broad', 'BROAD', 'Even pressure along the whole line, 8% cheaper'], ['encircle', 'ENCIRCLE', 'Two prongs behind both ends of the front close a pocket'], ['hold', 'HOLD', 'Divisions dig in where they stand (+15% defence) and do not advance']].map(([id, l, t]) => `<button class="btn sm ${p.divStance === id ? 'on' : ''}" data-st="${id}" title="${t}">${l}</button>`).join('')}</div>
       <button class="btn sm dv-exec ${objs || p.divPlan ? 'primary' : ''}" data-fa="exec" ${p.divStance === 'hold' ? 'disabled' : ''} title="Launch one attack per enemy in your plan with your attack % — it then follows your objectives without more clicks">⚔ EXECUTE PLAN · X${objs ? ' · ' + objs + ' OBJECTIVE' + (objs > 1 ? 'S' : '') : ''}</button>
@@ -1060,12 +1110,14 @@
       const mine = S.attacks.filter((a) => a.from === p.id && !a.done);
       let attHtml = mine.map((a) => {
         const tn = a.to ? S.nations[a.to] : null;
-        return `<div class="atr"><span class="nm">${tn ? MP.Flags.img(tn.flag, 'flag xs') + ' ' + U.esc(tn.name) : '<img class="ico" src="' + MP.Icons.url('flag', '#8d8670', 32) + '"> UNCLAIMED LAND'}</span><span class="tr">${U.fmtK(a.troops)}</span><button class="btn sm" data-recall="${a.id}">RECALL</button></div>`;
+        const odds = a.to && a.ratio ? `<i class="odds ${a.out ? 'up' : 'dn'}" title="${a.out ? 'You outnumber this front (troop-loss buffs counted): your attack costs less' : 'They outnumber you once troop-loss buffs are counted: your attack costs more'}">${a.out ? '▲' : '▼'}${a.ratio.toFixed(1)}</i>` : '';
+        return `<div class="atr"><span class="nm">${tn ? MP.Flags.img(tn.flag, 'flag xs') + ' ' + U.esc(tn.name) : '<img class="ico" src="' + MP.Icons.url('flag', '#8d8670', 32) + '"> UNCLAIMED LAND'}</span><span class="tr">${U.fmtK(a.troops)} ${odds}</span><button class="btn sm" data-recall="${a.id}">RECALL</button></div>`;
       }).join('') + S.ships.filter((s) => s.owner === p.id && s.kind === 'transport').map((s) => `<div class="atr"><span class="nm">⛴ TRANSPORT → ${s.target ? U.esc(S.nations[s.target].name) : 'COAST'}</span><span class="tr">${U.fmtK(s.troops)}</span><span></span></div>`).join('');
       const incoming = S.attacks.filter((a) => a.to === p.id && !a.done);
       attHtml += incoming.map((a) => {
         const an = S.nations[a.from];
-        return `<div class="atr in"><span class="nm">▼ ${MP.Flags.img(an.flag, 'flag xs')} ${U.esc(an.name)}</span><span class="tr">${U.fmtK(a.troops)}${a.def > 0 ? ' <i class="def">⛨' + U.fmtK(a.def) + '</i>' : ''}</span><button class="btn sm defend" data-defend="${a.id}" title="Commit ${Math.round(HUD.ratio * 100)}% of your troops to hold this front">DEFEND</button></div>`;
+        const odds = a.ratio ? `<i class="odds ${a.out ? 'dn' : 'up'}" title="${a.out ? 'They outnumber you on this front (troop-loss buffs counted)' : 'You outnumber them on this front once troop-loss buffs are counted — they pay more'}">${a.out ? '▼' : '▲'}${(1 / a.ratio).toFixed(1)}</i>` : '';
+        return `<div class="atr in"><span class="nm">▼ ${MP.Flags.img(an.flag, 'flag xs')} ${U.esc(an.name)}</span><span class="tr">${U.fmtK(a.troops)}${a.def > 0 ? ' <i class="def">⛨' + U.fmtK(a.def) + '</i>' : ''} ${odds}</span><button class="btn sm defend" data-defend="${a.id}" title="Commit ${Math.round(HUD.ratio * 100)}% of your troops to hold this front">DEFEND</button></div>`;
       }).join('');
       setH(els['h-att-rows'], attHtml);
       setT(els['h-att-count'], mine.length + ' OUT' + (incoming.length ? ' · ' + incoming.length + ' IN' : ''));
@@ -1102,9 +1154,10 @@
     setT(els['h-income'], '+' + U.fmtK(p.incomeAvg) + '/s');
     setT(els['h-tiles'], U.fmtInt(p.tiles));
     setT(els['h-uranium'], U.fmtInt(p.uranium));
-    els['h-uranium'].classList.toggle('capped', !!p.uCapped && p.uranium >= C.URANIUM_CAP_NO_DEPOSIT - 0.5);
-    els['h-ubar'].style.width = (p.uCapped ? U.clamp(100 * p.uranium / C.URANIUM_CAP_NO_DEPOSIT, 0, 100) : 100) + '%';
-    els['h-ubar'].parentElement.title = p.uCapped ? 'No enrichment plant: uranium capped at 200' : `+${(p.uRate || 0).toFixed(1)} U/s`;
+    const uCap = C.URANIUM_CAP_NO_DEPOSIT * G.mod(p, 'uCap');
+    els['h-uranium'].classList.toggle('capped', !!p.uCapped && p.uranium >= uCap - 0.5);
+    els['h-ubar'].style.width = (p.uCapped ? U.clamp(100 * p.uranium / uCap, 0, 100) : 100) + '%';
+    els['h-ubar'].parentElement.title = p.uCapped ? `No enrichment plant: uranium capped at ${Math.round(uCap)}` : `+${(p.uRate || 0).toFixed(1)} U/s`;
     HUD.syncSlots();
     HUD.renderFront();
     // capital in ruins: rebuild before the deadline or the government surrenders
@@ -1147,7 +1200,7 @@
         <div><span>Ships sunk</span><b>${st.sunk}</b></div><div><span>Prizes seized</span><b>${st.prizes}</b></div>
         <div><span>Alliances</span><b>${st.alliances}</b></div><div><span>Clock at end</span><b>${U.fmtTime(S.clock)}</b></div>
       </div>
-      ${result ? `<div class="end-xp"><span>+${result.xp} XP · +${result.scrap} SCRAP</span><div class="bar"><i style="width:${result.levelPct}%"></i></div><span>LEVEL ${result.level}${result.leveled ? ' · LEVEL UP' : ''}</span>${result.newEnding ? '<div class="newend">NEW ENDING DISCOVERED</div>' : ''}${result.commends.length ? '<div class="newend">COMMENDATION: ' + result.commends.map(U.esc).join(', ') + '</div>' : ''}</div>` : ''}
+      ${result ? `<div class="end-xp"><span>+${result.xp} XP · +${result.scrap} SCRAP</span><div class="bar"><i style="width:${result.levelPct}%"></i></div><span>LEVEL ${result.level}${result.winLevel ? ' · VICTORY LEVEL-UP' : result.leveled ? ' · LEVEL UP' : ''}</span>${result.newEnding ? '<div class="newend">NEW ENDING DISCOVERED</div>' : ''}${result.commends.length ? '<div class="newend">COMMENDATION: ' + result.commends.map(U.esc).join(', ') + '</div>' : ''}</div>` : ''}
       <div class="row-btns"><button class="btn primary" data-menu>MAIN MENU</button>${kind === 'eliminated' ? '<button class="btn" data-watch>KEEP WATCHING</button>' : ''}<button class="btn" data-again>PLAY AGAIN</button></div></div>`;
     const m = HUD.modal(html, (box, close) => {
       const cv = box.querySelector('.end-portrait');

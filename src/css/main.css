@@ -371,8 +371,8 @@ body.watch .hud-bc .buildbar, body.watch .hud-bc .stats, body.watch #h-dock, bod
 .pmode .btn { flex: 1; }
 .pm-note { font-size: 10px; margin-top: 6px; line-height: 1.5; }
 .m-top.hot { border-color: var(--y); color: var(--y); box-shadow: 0 0 10px rgba(255, 210, 31, .25); }
-.modal.sk-modal { width: min(1280px, 97vw); }
-.sk-tree { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.modal.sk-modal { width: min(1380px, 98vw); }
+.sk-tree { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .sk-modal .sk { padding: 6px 7px; margin-bottom: 5px; }
 .sk-modal .sk span { font-size: 9.5px; }
 @media (max-width: 1100px) { .sk-tree { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
@@ -500,3 +500,6 @@ body.watch .hud-bc .buildbar, body.watch .hud-bc .stats, body.watch #h-dock, bod
 .dv-plan .btn { padding: 3px 6px; font-size: 9.5px; }
 .dv-exec { display: block; width: calc(100% - 16px); margin: 5px 8px 0; padding: 5px 8px; font-size: 10.5px; }
 .dv-exec[disabled] { opacity: .45; cursor: default; }
+
+.atr .odds { font-style: normal; font-size: 9.5px; margin-left: 4px; letter-spacing: .02em; }
+.atr .odds.up { color: var(--green); } .atr .odds.dn { color: var(--red); }

@@ -103,13 +103,19 @@
     fort:    { key: '6', name: 'Fort', icon: 'fort', base: 1500, a: 1500, p: 1.0, time: 4, u: 0 },
     warship: { key: '7', name: 'Warship', icon: 'warship', base: 6000, a: 6000, p: 1.0, time: 8, u: 0, unit: true },
     silo:    { key: '8', name: 'Missile Silo', icon: 'silo', base: 20000, a: 12000, p: 1.2, time: 10, u: 100 },
+    mg:      { key: '9', name: 'MG Placement', icon: 'mg', base: 1000, a: 1000, p: 1, time: 4, u: 0, aim: true, maxLevel: 3 },   // designer: 1,000, +1,000 per MG placed or upgraded
+    drone:   { key: '0', name: 'Drone Hub', icon: 'dronehub', base: 12000, a: 8000, p: 1.2, time: 8, u: 0 },
     radar:   { key: 'K', name: 'Radar', icon: 'radar', base: 12000, a: 7000, p: 1.2, time: 6, u: 0, defense: true },
     sam:     { key: 'G', name: 'SAM Site', icon: 'sam', base: 15000, a: 9000, p: 1.2, time: 6, u: 50, defense: true },
     abm:     { key: 'Y', name: 'ABM Site', icon: 'abm', base: 30000, a: 18000, p: 1.2, time: 8, u: 150, defense: true },
     laser:   { key: 'U', name: 'Laser Array', icon: 'laser', base: 45000, a: 25000, p: 1.2, time: 10, u: 250, defense: true },
     aegis:   { key: 'J', name: 'Aegis Net', icon: 'aegis', base: 40000, a: 22000, p: 1.2, time: 10, u: 200, defense: true },
   };
-  C.BUILD_ORDER = ['city', 'port', 'factory', 'hub', 'enrich', 'fort', 'warship', 'silo'];
+  C.BUILD_ORDER = ['city', 'port', 'factory', 'hub', 'enrich', 'fort', 'warship', 'silo', 'mg', 'drone'];
+  // MG placement: aims a cone of fire when placed; enemies inside it are slowed and bleed, and the ground stays fresh
+  C.MG = { range: 30, half: 0.52, grow: 1.2, slow: 0.15, loss: 0.25, step: 0.05, freshMul: 2, suppress: 30, aaChance: 0.3 };
+  // Drone hub: supports drone divisions in its zone and launches swarms at enemy fronts / divisions / buildings
+  C.DRONE = { zone: 100, zoneStep: 10, reach: 150, reachStep: 10, trigger: 50, aoe: 10, aoeStep: 5, aoeMax: 50, cd: 30, speed: 6, burst: 2, debuff: 10, mul: 1.25, stackMax: 3 };
   C.DEFENSE_ORDER = ['radar', 'sam', 'abm', 'laser', 'aegis'];
   C.STRUCT_SPACING = 6;
 
@@ -145,14 +151,26 @@
       desc: 'Attackers lose 15% more troops on your land · Land you lose stays fresh 2× longer · Retaking your homeland costs 25% fewer troops, is 3× faster and ignores forts you built there · Your attacks advance 10% slower',
       mods: { defendCost: 1.15, attackSpeed: 0.9, homeland: 1 } },
     { id: 'fortress', name: 'Fortress', icon: 'fort',
-      desc: 'Forts cost half, and upgrading one always costs what your first fort did · Fort range stays 50 tiles, but every level adds ×5 troop cost and ×3 slower attackers (up to ×15 / ×15) · Your attacks advance 10% slower',
+      desc: 'Forts cost half, and upgrading a fort or an MG placement always costs what your first one did · Fort range stays 50 tiles, but every level adds ×5 troop cost and ×3 slower attackers (up to ×15 / ×15) · Your attacks advance 10% slower',
       mods: { cost_fort: 0.5, fortFlat: 1, fortStats: 1, attackSpeed: 0.9 } },
     { id: 'deterrence', name: 'Deterrence', icon: 'shield',
       desc: 'Defences and radar cost 30% less · Troops grow 15% slower',
       mods: { cost_defense: 0.7, growth: 0.85 } },
-    { id: 'firststrike', name: 'First Strike', icon: 'silo',
-      desc: 'Silos build 40% faster and reload 30% faster · 30% fewer starting troops',
-      mods: { siloBuild: 0.6, siloReload: 0.7, startTroops: 0.7 } },
+    { id: 'firststrike', name: 'Nuclear-First, Men-Second', icon: 'nuke', original: true, quote: 'Nuclear first. Men second.',
+      desc: 'You start with a silo (it fires once DEFCON 4 arrives and the weapon is researched) · Weapons research costs 25% less and is 25% faster · Silos reload 35% faster · Nuclear weapons are paid in uranium only, never credits · Enrichment plants cost 25% less and their price climbs 25% slower · Your nuclear hits on a capital force a surrender 30% more often — against every doctrine · −10% troop cap · −10% troop growth · You cannot raise new divisions and start with half as many · You lose 15% more troops in every fight, attacking or defending',
+      mods: { spawnSilo: 1, researchCost: 0.75, research: 0.75, siloReload: 0.65, nukeUranium: 1, cost_enrich: 0.75, enrichRise: 0.75, nukeSurrender: 0.3, cap: 0.9, growth: 0.9, noRaise: 1, divCount: 0.5, lossMul: 1.15 } },
+    { id: 'honor', name: 'Honor-First', icon: 'flag', original: true, quote: 'Men first. Nuclear second.',
+      desc: 'A missile on your capital never forces an instant surrender — you can rebuild (you still surrender if it is not rebuilt in time) · +10% troop growth · +10% troop cap · 2 more divisions · Your attacks advance 5% faster · Enemies invading you lose 5% more troops and advance 5% slower · Weapons research costs 25% more and is 25% slower · Nuclear weapons cost 25% more to fire · Silos cost 20% more, reload 20% slower and take twice as long to build and upgrade',
+      mods: { capResist: 1, growth: 1.1, cap: 1.1, divBonus: 2, attackSpeed: 1.05, defendCost: 1.05, defendSlow: 1.05, researchCost: 1.25, research: 1.25, nukeFire: 1.25, cost_silo: 1.2, siloReload: 1.2, siloBuild: 2 } },
+    { id: 'swarm', name: 'Swarm Doctrine', icon: 'dronehub', original: true, quote: 'The sky belongs to us.',
+      desc: 'Drone hubs cost 40% less and launch one extra swarm · Swarms recharge 30% faster and hit 20% wider · Forts cost 25% more · −5% troop cap',
+      mods: { cost_drone: 0.6, droneExtra: 1, droneCd: 0.7, droneAoe: 1.2, cost_fort: 1.25, cap: 0.95 } },
+    { id: 'attrition', name: 'Attrition', icon: 'mg', original: true, quote: 'Every metre will cost them.',
+      desc: 'Enemies lose 20% more troops on your soil · MG placements cost 30% less and hit 20% harder · Your own attacks advance 15% slower',
+      mods: { defendCost: 1.2, cost_mg: 0.7, mgPower: 1.2, attackSpeed: 0.85 } },
+    { id: 'partisan', name: 'Partisan War', icon: 'fire', original: true, quote: 'They hold the ground. Not the people.',
+      desc: 'Land you lose stays fresh 2× longer · Enemies holding your homeland lose troops to partisans every second · Your encircled pockets cost the enemy 2× and hold out 30 s longer · Income 10% lower',
+      mods: { partisan: 1, lastStand: 2, income: 0.9 } },
     { id: 'trench', name: 'Trench Warfare', icon: 'fort', original: true, quote: 'Fight me like a man.',
       desc: 'Land you take digs in instantly — you never hold fresh land · Forts cost half; every fort level adds ×5 troop cost and ×3 slower attackers (up to ×7 / ×7), range doubles up to 100 tiles · Land invaders take from you stays fresh 2× longer · Your forts crumble when occupied and rebuild themselves when you retake the ground · Counters Scorched Earth · Your attacks advance 15% slower',
       mods: { trench: 1, cost_fort: 0.5, attackSpeed: 0.85 } },
@@ -172,8 +190,8 @@
       desc: 'Trade ships pay 40% more · Warships cost 25% more',
       mods: { tradeShip: 1.4, cost_warship: 1.25 } },
     { id: 'industrialist', name: 'Industrialist', icon: 'factory',
-      desc: 'Cities, ports, factories and logistics hubs cost 20% less · +10% income · Weapons research 25% slower',
-      mods: { cost_city: 0.8, cost_port: 0.8, cost_factory: 0.8, cost_hub: 0.8, income: 1.1, research: 1.25 } },
+      desc: 'Every building that does not fight costs 25% less (cities, ports, factories, logistics hubs, enrichment plants, forts, radar) · +15% income · Weapons research 25% slower',
+      mods: { cost_city: 0.75, cost_port: 0.75, cost_factory: 0.75, cost_hub: 0.75, cost_enrich: 0.75, cost_fort: 0.75, cost_radar: 0.75, income: 1.15, research: 1.25 } },
     { id: 'bunker', name: 'Bunker State', icon: 'bunker', original: true,
       desc: 'Your land takes 40% less nuclear damage · Cities cost 20% more',
       mods: { nukeDamage: 0.6, cost_city: 1.2 } },
@@ -187,7 +205,7 @@
   // branch order = tree columns; `req` = skill that must be owned first
   C.SKILL_BRANCHES = [
     { id: 'war', name: 'WARFARE' }, { id: 'def', name: 'DEFENCE' }, { id: 'log', name: 'LOGISTICS' },
-    { id: 'eco', name: 'ECONOMY' }, { id: 'state', name: 'STATECRAFT' }, { id: 'div', name: 'DIVISIONS' },
+    { id: 'eco', name: 'ECONOMY' }, { id: 'state', name: 'STATECRAFT' }, { id: 'div', name: 'DIVISIONS' }, { id: 'eng', name: 'ENGINEERING' },
   ];
   C.SKILLS = [
     { id: 'shock', branch: 'war', cost: 1, name: 'Shock Assault', desc: 'Attacks cost 6% fewer troops.', mods: { attackCost: 0.94 } },
@@ -241,6 +259,27 @@
     { id: 'motorpool', branch: 'div', cost: 1, req: 'rapid', name: 'Motor Pools', desc: 'Infantry divisions you send with F reach the front 60% faster.', mods: { infDispatch: 1.6 } },
     { id: 'mixedstack', branch: 'div', cost: 2, req: 'depth', name: 'Combined Stacks', desc: 'Where armour and infantry stand together, they attack and hold 15% harder.', mods: { mixedStack: 1.15 } },
     { id: 'masons', branch: 'def', cost: 1, name: 'Master Masons', desc: 'Forts build twice as fast, and fort upgrades cost 30% less.', mods: { fortBuild: 0.5, fortUpgrade: 0.7 } },
+    // round 4: MG placements, drone hubs, outnumbering
+    { id: 'mgnest', branch: 'eng', cost: 1, name: 'MG Nests', desc: 'MG placements cost 20% less.', mods: { cost_mg: 0.8 } },
+    { id: 'traverse', branch: 'eng', cost: 1, req: 'mgnest', name: 'Wide Traverse', desc: 'MG cones of fire are 20% wider.', mods: { mgArc: 1.2 } },
+    { id: 'beltfed', branch: 'eng', cost: 2, req: 'mgnest', name: 'Belt-Fed Guns', desc: 'MG fire makes the enemy lose an extra 10% troops.', mods: { mgLoss: 0.1 } },
+    { id: 'aagunners', branch: 'eng', cost: 2, req: 'traverse', name: 'Anti-Air Gunners', desc: 'Your MG placements shoot down enemy drone swarms twice as often.', mods: { mgAA: 2 } },
+    { id: 'dronefab', branch: 'eng', cost: 1, name: 'Drone Fabs', desc: 'Drone hubs cost 20% less.', mods: { cost_drone: 0.8 } },
+    { id: 'relaunch', branch: 'eng', cost: 2, req: 'dronefab', name: 'Rapid Relaunch', desc: 'Drone swarms recharge 30% faster.', mods: { droneCd: 0.7 } },
+    { id: 'payload', branch: 'eng', cost: 2, req: 'dronefab', name: 'Heavy Payloads', desc: 'Drone impacts hit 25% wider.', mods: { droneAoe: 1.25 } },
+    { id: 'evasive', branch: 'eng', cost: 2, req: 'relaunch', name: 'Evasive Swarms', desc: 'Your swarms are shot down half as often.', mods: { droneEvade: 0.5 } },
+    { id: 'engineers', branch: 'eng', cost: 2, name: 'Combat Engineers', desc: 'Every building builds 20% faster.', mods: { buildSpeed: 0.8 } },
+    { id: 'numbers', branch: 'war', cost: 1, name: 'Weight of Numbers', desc: 'When you outnumber the enemy front, your attacks cost 6% fewer troops.', mods: { outnumberBonus: 0.94 } },
+    { id: 'feint', branch: 'war', cost: 2, req: 'numbers', name: 'Feints', desc: "Enemy defensive buffs count 10% less when deciding who outnumbers whom.", mods: { feint: 0.9 } },
+    { id: 'grinder', branch: 'def', cost: 2, req: 'counterbattery', name: 'Meat Grinder', desc: 'Enemies attacking you lose 8% more troops.', mods: { defendCost: 1.08 } },
+    { id: 'deeptrench', branch: 'def', cost: 1, req: 'sandbags', name: 'Deep Trenches', desc: 'Your land digs in 25% faster.', mods: { digIn: 0.75 } },
+    { id: 'bunkers', branch: 'def', cost: 1, name: 'Command Bunkers', desc: "Your capital's garrison zone is 50% larger.", mods: { capGuard: 1.5 } },
+    { id: 'stockpile', branch: 'log', cost: 1, name: 'War Stockpiles', desc: 'Without an enrichment plant uranium caps at 300 instead of 200.', mods: { uCap: 1.5 } },
+    { id: 'reinforce', branch: 'log', cost: 2, req: 'kitchens', name: 'Reinforcements', desc: 'Troops grow 8% faster while you are at war.', mods: { warGrowth: 1.08 } },
+    { id: 'refinery', branch: 'eco', cost: 2, req: 'drilling', name: 'Refineries', desc: 'Uranium output +20%.', mods: { uranium: 1.2 } },
+    { id: 'bonds', branch: 'eco', cost: 1, req: 'treasury', name: 'War Bonds', desc: '+6% income while you are at war.', mods: { warIncome: 1.06 } },
+    { id: 'spirit', branch: 'state', cost: 2, req: 'rally', name: 'National Spirit', desc: 'Morale never falls below 50%.', mods: { moraleFloor: 0.5 } },
+    { id: 'dronecorps', branch: 'div', cost: 2, req: 'barrage', name: 'Drone Corps', desc: 'Infantry divisions with drones fight 15% harder.', mods: { droneDiv: 1.15 } },
     { id: 'laststand', branch: 'def', cost: 2, req: 'ironline', name: 'Last Stand', desc: 'Your encircled pockets cost the enemy twice the troops and hold out 15 seconds longer (stacks with Scorched Earth).', mods: { lastStand: 2 } },
   ];
 

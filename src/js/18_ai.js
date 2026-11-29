@@ -172,6 +172,9 @@
       if (v > threat) { threat = v; threatId = o; }
     }
     if (threat > 0.8) opts.push(['fort', (threat - 0.6) * 2 * pers.defense + (n.doctrine === 'fortress' ? 1 : 0)]);
+    // MG placements on the threatened border; drone hubs once the economy can carry them
+    if (threat > 0.6 && S.phase === 'play') opts.push(['mg', lv('mg') < 2 + n.tiles / 2500 ? threat * 1.1 * pers.defense + (n.doctrine === 'attrition' ? 1.2 : 0) : 0.05]);
+    if (threat > 0.5 && facs >= 1 && n.credits > 25000 && S.phase === 'play') opts.push(['drone', lv('drone') < 1 + n.tiles / 10000 ? 0.7 + (n.doctrine === 'swarm' ? 1.5 : 0) : 0.05]);
     if (S.phase === 'play' && S.defcon <= 4) {
       const anyMissile = n.research.Tactical || n.research.ICBM || n.research.Hypersonic || n.research.EMP;
       if (anyMissile) opts.push(['silo', lv('silo') < 1 + pers.nuke * 2.5 ? 1.6 * pers.nuke : 0.1]);
@@ -201,6 +204,18 @@
     } else if (type === 'port') {
       const coastT = ai.borderArr.filter((t) => World.coast[t]);
       for (let k = 0; k < 6 && !ok && coastT.length; k++) ok = tryBuild(n, 'port', coastT[S.rng.int(coastT.length)]);
+    } else if (type === 'mg' || type === 'drone') {
+      // on (MG) or behind (drone hub) the border facing the threat; an MG aims straight at the enemy
+      const cand = ai.borderArr.filter((t) => { const ns = [t - 1, t + 1, t - World.W, t + World.W]; return ns.some((u) => u >= 0 && u < World.N && S.owner[u] === threatId); });
+      for (let k = 0; k < 6 && !ok && cand.length; k++) {
+        const t = cand[S.rng.int(cand.length)], tx = t % World.W, ty = (t / World.W) | 0;
+        const back = type === 'mg' ? 2 : 18;
+        const vx = n.capX - tx, vy = n.capY - ty, L = Math.hypot(vx, vy) || 1;
+        const px = Math.round(tx + vx / L * back), py = Math.round(ty + vy / L * back), pt = px + py * World.W;
+        if (pt < 0 || pt >= World.N || S.owner[pt] !== n.id || !MP.Eco.canAfford(n, type)) continue;
+        if (!MP.Eco.checkPlace(n, type, pt).ok) continue;
+        ok = !!MP.Eco.place(n, type, pt, true, type === 'mg' ? { aim: Math.atan2(ty - py, tx - px) } : { prio: S.rng() < 0.5 ? 'front' : 'divisions' });
+      }
     } else if (type === 'fort') {
       // a border tile facing the threat, nudged inward
       const cand = ai.borderArr.filter((t) => {

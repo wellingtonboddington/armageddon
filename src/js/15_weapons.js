@@ -9,8 +9,8 @@
 
   // ---------------- research ----------------
   Wp.researchCost = function (n, w) {
-    const r = C.WEAPON[w].research;
-    return { credits: r[0], u: r[1], time: r[2] * G.mod(n, 'research') };
+    const r = C.WEAPON[w].research, m = G.mod(n, 'researchCost');
+    return { credits: Math.round(r[0] * m), u: Math.round(r[1] * m), time: r[2] * G.mod(n, 'research') };
   };
   Wp.canResearch = function (n, w) {
     if (n.research[w]) return { ok: false, reason: 'Already researched' };
@@ -47,6 +47,11 @@
     let mul = G.S.defcon === 1 ? C.DEFCON_DISCOUNT : 1;
     if (C.WEAPON[w].nuclear && G.S.council.effects.some((e) => e.id === 'testban')) mul *= 1.5;
     if (w === 'Airstrike') mul *= G.mod(n, 'airCost');
+    if (C.WEAPON[w].nuclear) {
+      mul *= G.mod(n, 'nukeFire');                                   // Honor-First: nuclear weapons cost 25% more to fire
+      // Nuclear-First: paid in uranium only (the credit price converts at 200 credits per uranium)
+      if (G.has(n, 'nukeUranium')) return { credits: 0, u: Math.round((c[1] + c[0] / 200) * mul) };
+    }
     return { credits: Math.round(c[0] * mul), u: Math.round(c[1] * mul) };
   };
 

@@ -61,7 +61,7 @@
       troops: 0, credits: C.START_CREDITS, uranium: C.START_URANIUM,
       tiles: 0, sx: 0, sy: 0, sxx: 0, syy: 0, sxy: 0,
       border: new Set(),
-      st: { city: [], port: [], factory: [], hub: [], enrich: [], fort: [], silo: [], radar: [], sam: [], abm: [], laser: [], aegis: [] },
+      st: { city: [], port: [], factory: [], hub: [], enrich: [], fort: [], silo: [], radar: [], sam: [], abm: [], laser: [], aegis: [], mg: [], drone: [] },
       levels: {},              // total levels owned per type (for cost ladder)
       research: {}, researching: null,
       allies: new Set(), truces: new Map(), embargo: new Set(), wars: new Set(),
@@ -160,7 +160,7 @@
       else if (G.has(on, 'scorched') && S.prevOwner[t] === o) soft = 5;     // Scorched Earth digs back in within 5 seconds
       else if (G.has(on, 'trench')) soft = 0;                                // trench diggers never hold fresh land
       else if (G.has(pn, 'scorched')) permanent = true;                        // scorched land never settles
-      else if (G.has(pn, 'trench') || (G.has(pn, 'homeland') && S.home[t] === prev)) soft *= 2;
+      else if (G.has(pn, 'trench') || G.has(pn, 'partisan') || (G.has(pn, 'homeland') && S.home[t] === prev)) soft *= 2;
       if (soft) soft *= G.mod(on, 'digIn');
     } else if (o && soft && G.has(S.nations[o], 'trench')) soft = 0;
     if (prev && o) S.prevOwner[t] = prev;
@@ -248,8 +248,9 @@
   G.structCost = function (n, type, upgrade) {
     const b = C.BUILD[type];
     let lv = n.levels[type] || 0;
-    if (type === 'fort' && G.has(n, 'fortFlat')) lv = upgrade ? 0 : (n.st.fort ? n.st.fort.length : 0);
-    let credits = b.base + b.a * Math.pow(lv, b.p);
+    // Fortress: new forts / MG placements climb by how many you own; an upgrade costs what your first one did
+    if ((type === 'fort' || type === 'mg') && G.has(n, 'fortFlat')) lv = upgrade ? 0 : (n.st[type] ? n.st[type].length : 0);
+    let credits = b.base + b.a * Math.pow(lv, b.p) * (type === 'enrich' ? G.mod(n, 'enrichRise') : 1);
     if (type === 'fort' && upgrade) credits *= G.mod(n, 'fortUpgrade');
     let u = b.u ? b.u : 0;
     let mul = G.mod(n, 'cost_' + type);

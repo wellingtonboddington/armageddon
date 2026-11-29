@@ -92,6 +92,15 @@
       c.fillStyle = '#000'; for (const x of [0.2, 0.4, 0.6, 0.8]) { c.beginPath(); c.arc(x, 0.72, 0.05, 0, 7); c.fill(); } c.fillStyle = '#fff';
     },
     gun(c) { c.beginPath(); c.arc(0.32, 0.72, 0.16, 0, 7); c.fill(); c.save(); c.translate(0.32, 0.6); c.rotate(-0.6); c.fillRect(0, -0.05, 0.62, 0.1); c.restore(); c.fillRect(0.08, 0.82, 0.6, 0.06); },
+    mg(c) { // machine gun on a tripod
+      c.fillRect(0.12, 0.38, 0.58, 0.12); c.fillRect(0.66, 0.41, 0.26, 0.06); c.fillRect(0.3, 0.3, 0.16, 0.1);
+      c.lineWidth = 0.07; c.beginPath(); c.moveTo(0.36, 0.5); c.lineTo(0.18, 0.86); c.moveTo(0.36, 0.5); c.lineTo(0.54, 0.86); c.moveTo(0.36, 0.5); c.lineTo(0.36, 0.86); c.stroke();
+    },
+    dronehub(c) { // a hangar with a drone over it
+      c.beginPath(); c.moveTo(0.1, 0.9); c.lineTo(0.1, 0.62); c.quadraticCurveTo(0.5, 0.36, 0.9, 0.62); c.lineTo(0.9, 0.9); c.closePath(); c.fill();
+      c.fillRect(0.42, 0.14, 0.16, 0.1); c.lineWidth = 0.06; c.beginPath(); c.moveTo(0.22, 0.08); c.lineTo(0.78, 0.3); c.moveTo(0.78, 0.08); c.lineTo(0.22, 0.3); c.stroke();
+      for (const [x, y] of [[0.22, 0.08], [0.78, 0.08], [0.22, 0.3], [0.78, 0.3]]) { c.beginPath(); c.arc(x, y, 0.06, 0, 7); c.fill(); }
+    },
     drone(c) { c.fillRect(0.38, 0.42, 0.24, 0.16); c.lineWidth = 0.07; c.beginPath(); c.moveTo(0.18, 0.28); c.lineTo(0.82, 0.72); c.moveTo(0.82, 0.28); c.lineTo(0.18, 0.72); c.stroke(); for (const [x, y] of [[0.18, 0.28], [0.82, 0.28], [0.18, 0.72], [0.82, 0.72]]) { c.beginPath(); c.arc(x, y, 0.1, 0, 7); c.stroke(); } },
     troops(c) { c.beginPath(); c.arc(0.5, 0.42, 0.34, Math.PI, 0); c.lineTo(0.9, 0.56); c.lineTo(0.1, 0.56); c.closePath(); c.fill(); c.fillRect(0.3, 0.6, 0.4, 0.08); },
     flag(c) { c.fillRect(0.2, 0.1, 0.07, 0.8); c.beginPath(); c.moveTo(0.27, 0.12); c.lineTo(0.84, 0.28); c.lineTo(0.27, 0.48); c.closePath(); c.fill(); },

@@ -70,6 +70,10 @@ MIDNIGHT PROTOCOL is an original game. Its genre (real-time territory grand stra
 | Capital strike | missile (not Orbital/Airstrike/EMP) on a capital: 50 % instant surrender to the attacker (land, buildings, ½ treasury, ¼ army); else ruins, rebuild within 180 s (cost 8k + 200·√tiles, 20 s) or surrender; morale −0.35 (recovers 0.004/s once rebuilt): growth ×(0.4+0.6m), own attacks ×(1+0.6(1−m)), attackers ×(0.6+0.4m) — designer |
 | Forts by doctrine | normal ×5 / ×3, range 50·2^(L−1) · Fortress ×min(15, 5L) / ×min(15, 3L), range 50, half price, upgrades at first-fort price · Trench ×min(7, 5L) / ×min(7, 3L), range ≤ 100, half price — designer |
 | Scorched Earth | lost fort → inverse fort (×0.25 cost, ×3 speed inside its range); encircled pockets never annexed, ×5 cost; after capital loss all its land ×5 — designer |
+| MG placement | 1k + 1k per MG placed/upgraded; cone 30 tiles × ±30°, ×1.2 per level (max L3); invaders ×1.15 slow (+0.05/L), ×1.25 losses (+0.05/L), their gains fresh ×2; 30 s continuous fire → enemy ground in cone fresh; AA 30 %/s per level vs swarms — designer |
+| Drone hub | 12k (+8k·n^1.2); zone 100 (+10/L) for drone divisions (refill ×1.5, drone bonus ×2, reach ×1.25 stacking); trigger 50; reach 150 (+10/L); swarms = level, 30 s cooldown, speed 6 tiles/s; burst 2 s, radius 10 (+5/L, max 50): divisions −25 %, 10 s zone ×1.25 slow and losses for enemies, ×0.8 cost for the owner attacking into it — designer |
+| Outnumbering | effective attacker = troops ÷ (defender's defendCost × own attackCost × local MG/drone multipliers), effective defender = (committed + troops × front share) ÷ own loss multiplier; winner of the count: ×0.92 cost (attacker) / ×0.92 losses (defender), loser ×1.08; Blitzkrieg ×0.75 / ×1.5 — designer |
+| Progression | XP and scrap ×2; a win adds one level and keeps in-level XP — designer |
 | Win | 80 % of the world's land, last nation/team standing, every survivor allied with you, or the largest nation when time runs out |
 
 ## Architecture
@@ -84,6 +88,7 @@ MIDNIGHT PROTOCOL is an original game. Its genre (real-time territory grand stra
 | `13b_divisions` | divisions: spawn/refill from the troop pool, supply, training, front planning (`T`), stacking, per-tile combat modifiers, AI mobilisation |
 | `14_naval` | trade ships, warships, transports |
 | `15_weapons` | research, silos, missiles, radar detection, interception, detonations, fallout, EMP |
+| `15b_emplacements` | MG placements (aimed cones, fire, suppression, anti-drone) and drone hubs (support, swarms, bursts, debuff zones) |
 | `16_diplo` | alliances, truces, embargoes, betrayal, Global Council |
 | `17_weather` | storm fronts |
 | `18_ai` | per-nation staggered AI (≈1 decision/s each) |

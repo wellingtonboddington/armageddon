@@ -381,8 +381,8 @@ body.watch .hud-bc .buildbar, body.watch .hud-bc .stats, body.watch #h-dock, bod
 .pmode .btn { flex: 1; }
 .pm-note { font-size: 10px; margin-top: 6px; line-height: 1.5; }
 .m-top.hot { border-color: var(--y); color: var(--y); box-shadow: 0 0 10px rgba(255, 210, 31, .25); }
-.modal.sk-modal { width: min(1280px, 97vw); }
-.sk-tree { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.modal.sk-modal { width: min(1380px, 98vw); }
+.sk-tree { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .sk-modal .sk { padding: 6px 7px; margin-bottom: 5px; }
 .sk-modal .sk span { font-size: 9.5px; }
 @media (max-width: 1100px) { .sk-tree { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
@@ -510,6 +510,9 @@ body.watch .hud-bc .buildbar, body.watch .hud-bc .stats, body.watch #h-dock, bod
 .dv-plan .btn { padding: 3px 6px; font-size: 9.5px; }
 .dv-exec { display: block; width: calc(100% - 16px); margin: 5px 8px 0; padding: 5px 8px; font-size: 10.5px; }
 .dv-exec[disabled] { opacity: .45; cursor: default; }
+
+.atr .odds { font-style: normal; font-size: 9.5px; margin-left: 4px; letter-spacing: .02em; }
+.atr .odds.up { color: var(--green); } .atr .odds.dn { color: var(--red); }
 
 /* ==== src/advisor/advisor.css ==== */
 /* MIDNIGHT PROTOCOL — VESPER advisor. Every selector is .vsp- prefixed; colours come from the host palette. */
@@ -963,13 +966,19 @@ rle:"ALwDtQcADLU1AAS1FQAEtTwAI6H4AQAHoQgAugFOBAAKTjAAgAFBBgArQQQArgFBDAAHQRIABEE
     fort:    { key: '6', name: 'Fort', icon: 'fort', base: 1500, a: 1500, p: 1.0, time: 4, u: 0 },
     warship: { key: '7', name: 'Warship', icon: 'warship', base: 6000, a: 6000, p: 1.0, time: 8, u: 0, unit: true },
     silo:    { key: '8', name: 'Missile Silo', icon: 'silo', base: 20000, a: 12000, p: 1.2, time: 10, u: 100 },
+    mg:      { key: '9', name: 'MG Placement', icon: 'mg', base: 1000, a: 1000, p: 1, time: 4, u: 0, aim: true, maxLevel: 3 },   // designer: 1,000, +1,000 per MG placed or upgraded
+    drone:   { key: '0', name: 'Drone Hub', icon: 'dronehub', base: 12000, a: 8000, p: 1.2, time: 8, u: 0 },
     radar:   { key: 'K', name: 'Radar', icon: 'radar', base: 12000, a: 7000, p: 1.2, time: 6, u: 0, defense: true },
     sam:     { key: 'G', name: 'SAM Site', icon: 'sam', base: 15000, a: 9000, p: 1.2, time: 6, u: 50, defense: true },
     abm:     { key: 'Y', name: 'ABM Site', icon: 'abm', base: 30000, a: 18000, p: 1.2, time: 8, u: 150, defense: true },
     laser:   { key: 'U', name: 'Laser Array', icon: 'laser', base: 45000, a: 25000, p: 1.2, time: 10, u: 250, defense: true },
     aegis:   { key: 'J', name: 'Aegis Net', icon: 'aegis', base: 40000, a: 22000, p: 1.2, time: 10, u: 200, defense: true },
   };
-  C.BUILD_ORDER = ['city', 'port', 'factory', 'hub', 'enrich', 'fort', 'warship', 'silo'];
+  C.BUILD_ORDER = ['city', 'port', 'factory', 'hub', 'enrich', 'fort', 'warship', 'silo', 'mg', 'drone'];
+  // MG placement: aims a cone of fire when placed; enemies inside it are slowed and bleed, and the ground stays fresh
+  C.MG = { range: 30, half: 0.52, grow: 1.2, slow: 0.15, loss: 0.25, step: 0.05, freshMul: 2, suppress: 30, aaChance: 0.3 };
+  // Drone hub: supports drone divisions in its zone and launches swarms at enemy fronts / divisions / buildings
+  C.DRONE = { zone: 100, zoneStep: 10, reach: 150, reachStep: 10, trigger: 50, aoe: 10, aoeStep: 5, aoeMax: 50, cd: 30, speed: 6, burst: 2, debuff: 10, mul: 1.25, stackMax: 3 };
   C.DEFENSE_ORDER = ['radar', 'sam', 'abm', 'laser', 'aegis'];
   C.STRUCT_SPACING = 6;
 
@@ -1005,14 +1014,26 @@ rle:"ALwDtQcADLU1AAS1FQAEtTwAI6H4AQAHoQgAugFOBAAKTjAAgAFBBgArQQQArgFBDAAHQRIABEE
       desc: 'Attackers lose 15% more troops on your land · Land you lose stays fresh 2× longer · Retaking your homeland costs 25% fewer troops, is 3× faster and ignores forts you built there · Your attacks advance 10% slower',
       mods: { defendCost: 1.15, attackSpeed: 0.9, homeland: 1 } },
     { id: 'fortress', name: 'Fortress', icon: 'fort',
-      desc: 'Forts cost half, and upgrading one always costs what your first fort did · Fort range stays 50 tiles, but every level adds ×5 troop cost and ×3 slower attackers (up to ×15 / ×15) · Your attacks advance 10% slower',
+      desc: 'Forts cost half, and upgrading a fort or an MG placement always costs what your first one did · Fort range stays 50 tiles, but every level adds ×5 troop cost and ×3 slower attackers (up to ×15 / ×15) · Your attacks advance 10% slower',
       mods: { cost_fort: 0.5, fortFlat: 1, fortStats: 1, attackSpeed: 0.9 } },
     { id: 'deterrence', name: 'Deterrence', icon: 'shield',
       desc: 'Defences and radar cost 30% less · Troops grow 15% slower',
       mods: { cost_defense: 0.7, growth: 0.85 } },
-    { id: 'firststrike', name: 'First Strike', icon: 'silo',
-      desc: 'Silos build 40% faster and reload 30% faster · 30% fewer starting troops',
-      mods: { siloBuild: 0.6, siloReload: 0.7, startTroops: 0.7 } },
+    { id: 'firststrike', name: 'Nuclear-First, Men-Second', icon: 'nuke', original: true, quote: 'Nuclear first. Men second.',
+      desc: 'You start with a silo (it fires once DEFCON 4 arrives and the weapon is researched) · Weapons research costs 25% less and is 25% faster · Silos reload 35% faster · Nuclear weapons are paid in uranium only, never credits · Enrichment plants cost 25% less and their price climbs 25% slower · Your nuclear hits on a capital force a surrender 30% more often — against every doctrine · −10% troop cap · −10% troop growth · You cannot raise new divisions and start with half as many · You lose 15% more troops in every fight, attacking or defending',
+      mods: { spawnSilo: 1, researchCost: 0.75, research: 0.75, siloReload: 0.65, nukeUranium: 1, cost_enrich: 0.75, enrichRise: 0.75, nukeSurrender: 0.3, cap: 0.9, growth: 0.9, noRaise: 1, divCount: 0.5, lossMul: 1.15 } },
+    { id: 'honor', name: 'Honor-First', icon: 'flag', original: true, quote: 'Men first. Nuclear second.',
+      desc: 'A missile on your capital never forces an instant surrender — you can rebuild (you still surrender if it is not rebuilt in time) · +10% troop growth · +10% troop cap · 2 more divisions · Your attacks advance 5% faster · Enemies invading you lose 5% more troops and advance 5% slower · Weapons research costs 25% more and is 25% slower · Nuclear weapons cost 25% more to fire · Silos cost 20% more, reload 20% slower and take twice as long to build and upgrade',
+      mods: { capResist: 1, growth: 1.1, cap: 1.1, divBonus: 2, attackSpeed: 1.05, defendCost: 1.05, defendSlow: 1.05, researchCost: 1.25, research: 1.25, nukeFire: 1.25, cost_silo: 1.2, siloReload: 1.2, siloBuild: 2 } },
+    { id: 'swarm', name: 'Swarm Doctrine', icon: 'dronehub', original: true, quote: 'The sky belongs to us.',
+      desc: 'Drone hubs cost 40% less and launch one extra swarm · Swarms recharge 30% faster and hit 20% wider · Forts cost 25% more · −5% troop cap',
+      mods: { cost_drone: 0.6, droneExtra: 1, droneCd: 0.7, droneAoe: 1.2, cost_fort: 1.25, cap: 0.95 } },
+    { id: 'attrition', name: 'Attrition', icon: 'mg', original: true, quote: 'Every metre will cost them.',
+      desc: 'Enemies lose 20% more troops on your soil · MG placements cost 30% less and hit 20% harder · Your own attacks advance 15% slower',
+      mods: { defendCost: 1.2, cost_mg: 0.7, mgPower: 1.2, attackSpeed: 0.85 } },
+    { id: 'partisan', name: 'Partisan War', icon: 'fire', original: true, quote: 'They hold the ground. Not the people.',
+      desc: 'Land you lose stays fresh 2× longer · Enemies holding your homeland lose troops to partisans every second · Your encircled pockets cost the enemy 2× and hold out 30 s longer · Income 10% lower',
+      mods: { partisan: 1, lastStand: 2, income: 0.9 } },
     { id: 'trench', name: 'Trench Warfare', icon: 'fort', original: true, quote: 'Fight me like a man.',
       desc: 'Land you take digs in instantly — you never hold fresh land · Forts cost half; every fort level adds ×5 troop cost and ×3 slower attackers (up to ×7 / ×7), range doubles up to 100 tiles · Land invaders take from you stays fresh 2× longer · Your forts crumble when occupied and rebuild themselves when you retake the ground · Counters Scorched Earth · Your attacks advance 15% slower',
       mods: { trench: 1, cost_fort: 0.5, attackSpeed: 0.85 } },
@@ -1032,8 +1053,8 @@ rle:"ALwDtQcADLU1AAS1FQAEtTwAI6H4AQAHoQgAugFOBAAKTjAAgAFBBgArQQQArgFBDAAHQRIABEE
       desc: 'Trade ships pay 40% more · Warships cost 25% more',
       mods: { tradeShip: 1.4, cost_warship: 1.25 } },
     { id: 'industrialist', name: 'Industrialist', icon: 'factory',
-      desc: 'Cities, ports, factories and logistics hubs cost 20% less · +10% income · Weapons research 25% slower',
-      mods: { cost_city: 0.8, cost_port: 0.8, cost_factory: 0.8, cost_hub: 0.8, income: 1.1, research: 1.25 } },
+      desc: 'Every building that does not fight costs 25% less (cities, ports, factories, logistics hubs, enrichment plants, forts, radar) · +15% income · Weapons research 25% slower',
+      mods: { cost_city: 0.75, cost_port: 0.75, cost_factory: 0.75, cost_hub: 0.75, cost_enrich: 0.75, cost_fort: 0.75, cost_radar: 0.75, income: 1.15, research: 1.25 } },
     { id: 'bunker', name: 'Bunker State', icon: 'bunker', original: true,
       desc: 'Your land takes 40% less nuclear damage · Cities cost 20% more',
       mods: { nukeDamage: 0.6, cost_city: 1.2 } },
@@ -1047,7 +1068,7 @@ rle:"ALwDtQcADLU1AAS1FQAEtTwAI6H4AQAHoQgAugFOBAAKTjAAgAFBBgArQQQArgFBDAAHQRIABEE
   // branch order = tree columns; `req` = skill that must be owned first
   C.SKILL_BRANCHES = [
     { id: 'war', name: 'WARFARE' }, { id: 'def', name: 'DEFENCE' }, { id: 'log', name: 'LOGISTICS' },
-    { id: 'eco', name: 'ECONOMY' }, { id: 'state', name: 'STATECRAFT' }, { id: 'div', name: 'DIVISIONS' },
+    { id: 'eco', name: 'ECONOMY' }, { id: 'state', name: 'STATECRAFT' }, { id: 'div', name: 'DIVISIONS' }, { id: 'eng', name: 'ENGINEERING' },
   ];
   C.SKILLS = [
     { id: 'shock', branch: 'war', cost: 1, name: 'Shock Assault', desc: 'Attacks cost 6% fewer troops.', mods: { attackCost: 0.94 } },
@@ -1101,6 +1122,27 @@ rle:"ALwDtQcADLU1AAS1FQAEtTwAI6H4AQAHoQgAugFOBAAKTjAAgAFBBgArQQQArgFBDAAHQRIABEE
     { id: 'motorpool', branch: 'div', cost: 1, req: 'rapid', name: 'Motor Pools', desc: 'Infantry divisions you send with F reach the front 60% faster.', mods: { infDispatch: 1.6 } },
     { id: 'mixedstack', branch: 'div', cost: 2, req: 'depth', name: 'Combined Stacks', desc: 'Where armour and infantry stand together, they attack and hold 15% harder.', mods: { mixedStack: 1.15 } },
     { id: 'masons', branch: 'def', cost: 1, name: 'Master Masons', desc: 'Forts build twice as fast, and fort upgrades cost 30% less.', mods: { fortBuild: 0.5, fortUpgrade: 0.7 } },
+    // round 4: MG placements, drone hubs, outnumbering
+    { id: 'mgnest', branch: 'eng', cost: 1, name: 'MG Nests', desc: 'MG placements cost 20% less.', mods: { cost_mg: 0.8 } },
+    { id: 'traverse', branch: 'eng', cost: 1, req: 'mgnest', name: 'Wide Traverse', desc: 'MG cones of fire are 20% wider.', mods: { mgArc: 1.2 } },
+    { id: 'beltfed', branch: 'eng', cost: 2, req: 'mgnest', name: 'Belt-Fed Guns', desc: 'MG fire makes the enemy lose an extra 10% troops.', mods: { mgLoss: 0.1 } },
+    { id: 'aagunners', branch: 'eng', cost: 2, req: 'traverse', name: 'Anti-Air Gunners', desc: 'Your MG placements shoot down enemy drone swarms twice as often.', mods: { mgAA: 2 } },
+    { id: 'dronefab', branch: 'eng', cost: 1, name: 'Drone Fabs', desc: 'Drone hubs cost 20% less.', mods: { cost_drone: 0.8 } },
+    { id: 'relaunch', branch: 'eng', cost: 2, req: 'dronefab', name: 'Rapid Relaunch', desc: 'Drone swarms recharge 30% faster.', mods: { droneCd: 0.7 } },
+    { id: 'payload', branch: 'eng', cost: 2, req: 'dronefab', name: 'Heavy Payloads', desc: 'Drone impacts hit 25% wider.', mods: { droneAoe: 1.25 } },
+    { id: 'evasive', branch: 'eng', cost: 2, req: 'relaunch', name: 'Evasive Swarms', desc: 'Your swarms are shot down half as often.', mods: { droneEvade: 0.5 } },
+    { id: 'engineers', branch: 'eng', cost: 2, name: 'Combat Engineers', desc: 'Every building builds 20% faster.', mods: { buildSpeed: 0.8 } },
+    { id: 'numbers', branch: 'war', cost: 1, name: 'Weight of Numbers', desc: 'When you outnumber the enemy front, your attacks cost 6% fewer troops.', mods: { outnumberBonus: 0.94 } },
+    { id: 'feint', branch: 'war', cost: 2, req: 'numbers', name: 'Feints', desc: "Enemy defensive buffs count 10% less when deciding who outnumbers whom.", mods: { feint: 0.9 } },
+    { id: 'grinder', branch: 'def', cost: 2, req: 'counterbattery', name: 'Meat Grinder', desc: 'Enemies attacking you lose 8% more troops.', mods: { defendCost: 1.08 } },
+    { id: 'deeptrench', branch: 'def', cost: 1, req: 'sandbags', name: 'Deep Trenches', desc: 'Your land digs in 25% faster.', mods: { digIn: 0.75 } },
+    { id: 'bunkers', branch: 'def', cost: 1, name: 'Command Bunkers', desc: "Your capital's garrison zone is 50% larger.", mods: { capGuard: 1.5 } },
+    { id: 'stockpile', branch: 'log', cost: 1, name: 'War Stockpiles', desc: 'Without an enrichment plant uranium caps at 300 instead of 200.', mods: { uCap: 1.5 } },
+    { id: 'reinforce', branch: 'log', cost: 2, req: 'kitchens', name: 'Reinforcements', desc: 'Troops grow 8% faster while you are at war.', mods: { warGrowth: 1.08 } },
+    { id: 'refinery', branch: 'eco', cost: 2, req: 'drilling', name: 'Refineries', desc: 'Uranium output +20%.', mods: { uranium: 1.2 } },
+    { id: 'bonds', branch: 'eco', cost: 1, req: 'treasury', name: 'War Bonds', desc: '+6% income while you are at war.', mods: { warIncome: 1.06 } },
+    { id: 'spirit', branch: 'state', cost: 2, req: 'rally', name: 'National Spirit', desc: 'Morale never falls below 50%.', mods: { moraleFloor: 0.5 } },
+    { id: 'dronecorps', branch: 'div', cost: 2, req: 'barrage', name: 'Drone Corps', desc: 'Infantry divisions with drones fight 15% harder.', mods: { droneDiv: 1.15 } },
     { id: 'laststand', branch: 'def', cost: 2, req: 'ironline', name: 'Last Stand', desc: 'Your encircled pockets cost the enemy twice the troops and hold out 15 seconds longer (stacks with Scorched Earth).', mods: { lastStand: 2 } },
   ];
 
@@ -2084,6 +2126,15 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       c.fillStyle = '#000'; for (const x of [0.2, 0.4, 0.6, 0.8]) { c.beginPath(); c.arc(x, 0.72, 0.05, 0, 7); c.fill(); } c.fillStyle = '#fff';
     },
     gun(c) { c.beginPath(); c.arc(0.32, 0.72, 0.16, 0, 7); c.fill(); c.save(); c.translate(0.32, 0.6); c.rotate(-0.6); c.fillRect(0, -0.05, 0.62, 0.1); c.restore(); c.fillRect(0.08, 0.82, 0.6, 0.06); },
+    mg(c) { // machine gun on a tripod
+      c.fillRect(0.12, 0.38, 0.58, 0.12); c.fillRect(0.66, 0.41, 0.26, 0.06); c.fillRect(0.3, 0.3, 0.16, 0.1);
+      c.lineWidth = 0.07; c.beginPath(); c.moveTo(0.36, 0.5); c.lineTo(0.18, 0.86); c.moveTo(0.36, 0.5); c.lineTo(0.54, 0.86); c.moveTo(0.36, 0.5); c.lineTo(0.36, 0.86); c.stroke();
+    },
+    dronehub(c) { // a hangar with a drone over it
+      c.beginPath(); c.moveTo(0.1, 0.9); c.lineTo(0.1, 0.62); c.quadraticCurveTo(0.5, 0.36, 0.9, 0.62); c.lineTo(0.9, 0.9); c.closePath(); c.fill();
+      c.fillRect(0.42, 0.14, 0.16, 0.1); c.lineWidth = 0.06; c.beginPath(); c.moveTo(0.22, 0.08); c.lineTo(0.78, 0.3); c.moveTo(0.78, 0.08); c.lineTo(0.22, 0.3); c.stroke();
+      for (const [x, y] of [[0.22, 0.08], [0.78, 0.08], [0.22, 0.3], [0.78, 0.3]]) { c.beginPath(); c.arc(x, y, 0.06, 0, 7); c.fill(); }
+    },
     drone(c) { c.fillRect(0.38, 0.42, 0.24, 0.16); c.lineWidth = 0.07; c.beginPath(); c.moveTo(0.18, 0.28); c.lineTo(0.82, 0.72); c.moveTo(0.82, 0.28); c.lineTo(0.18, 0.72); c.stroke(); for (const [x, y] of [[0.18, 0.28], [0.82, 0.28], [0.18, 0.72], [0.82, 0.72]]) { c.beginPath(); c.arc(x, y, 0.1, 0, 7); c.stroke(); } },
     troops(c) { c.beginPath(); c.arc(0.5, 0.42, 0.34, Math.PI, 0); c.lineTo(0.9, 0.56); c.lineTo(0.1, 0.56); c.closePath(); c.fill(); c.fillRect(0.3, 0.6, 0.4, 0.08); },
     flag(c) { c.fillRect(0.2, 0.1, 0.07, 0.8); c.beginPath(); c.moveTo(0.27, 0.12); c.lineTo(0.84, 0.28); c.lineTo(0.27, 0.48); c.closePath(); c.fill(); },
@@ -4686,7 +4737,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       troops: 0, credits: C.START_CREDITS, uranium: C.START_URANIUM,
       tiles: 0, sx: 0, sy: 0, sxx: 0, syy: 0, sxy: 0,
       border: new Set(),
-      st: { city: [], port: [], factory: [], hub: [], enrich: [], fort: [], silo: [], radar: [], sam: [], abm: [], laser: [], aegis: [] },
+      st: { city: [], port: [], factory: [], hub: [], enrich: [], fort: [], silo: [], radar: [], sam: [], abm: [], laser: [], aegis: [], mg: [], drone: [] },
       levels: {},              // total levels owned per type (for cost ladder)
       research: {}, researching: null,
       allies: new Set(), truces: new Map(), embargo: new Set(), wars: new Set(),
@@ -4785,7 +4836,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       else if (G.has(on, 'scorched') && S.prevOwner[t] === o) soft = 5;     // Scorched Earth digs back in within 5 seconds
       else if (G.has(on, 'trench')) soft = 0;                                // trench diggers never hold fresh land
       else if (G.has(pn, 'scorched')) permanent = true;                        // scorched land never settles
-      else if (G.has(pn, 'trench') || (G.has(pn, 'homeland') && S.home[t] === prev)) soft *= 2;
+      else if (G.has(pn, 'trench') || G.has(pn, 'partisan') || (G.has(pn, 'homeland') && S.home[t] === prev)) soft *= 2;
       if (soft) soft *= G.mod(on, 'digIn');
     } else if (o && soft && G.has(S.nations[o], 'trench')) soft = 0;
     if (prev && o) S.prevOwner[t] = prev;
@@ -4873,8 +4924,9 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
   G.structCost = function (n, type, upgrade) {
     const b = C.BUILD[type];
     let lv = n.levels[type] || 0;
-    if (type === 'fort' && G.has(n, 'fortFlat')) lv = upgrade ? 0 : (n.st.fort ? n.st.fort.length : 0);
-    let credits = b.base + b.a * Math.pow(lv, b.p);
+    // Fortress: new forts / MG placements climb by how many you own; an upgrade costs what your first one did
+    if ((type === 'fort' || type === 'mg') && G.has(n, 'fortFlat')) lv = upgrade ? 0 : (n.st[type] ? n.st[type].length : 0);
+    let credits = b.base + b.a * Math.pow(lv, b.p) * (type === 'enrich' ? G.mod(n, 'enrichRise') : 1);
     if (type === 'fort' && upgrade) credits *= G.mod(n, 'fortUpgrade');
     let u = b.u ? b.u : 0;
     let mul = G.mod(n, 'cost_' + type);
@@ -5089,6 +5141,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       if (n.troops < n.cap) {
         g = 1000 * C.GROW_K * Math.pow(Math.max(0, T), C.GROW_P) * (1 - n.troops / n.cap) + C.GROW_FLOOR;
         g *= G.mod(n, 'growth') * (n.supplyGrowth == null ? 1 : n.supplyGrowth) * (1 - 0.5 * (n.falloutFrac || 0));
+        if (n.wars.size) g *= G.mod(n, 'warGrowth');                         // Reinforcements
         if (n.ai) g *= MP.CONFIG.DIFFICULTY[n.difficulty].eff;
         // the Void Armada is fed from orbit: it can be bled, but never into a death spiral
         if (n.morale != null && n.morale < 1) g *= 0.4 + 0.6 * n.morale;  // a shaken nation recruits slowly
@@ -5100,16 +5153,17 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       }
       n.growth = g;
       // income
-      const inc = (C.BASE_INCOME + C.INCOME_PER_TILE * n.tiles) * G.mod(n, 'income');
+      const inc = (C.BASE_INCOME + C.INCOME_PER_TILE * n.tiles) * G.mod(n, 'income') * (n.wars.size ? G.mod(n, 'warIncome') : 1);
       n.credits += inc * dt;
       n.incomeAcc += inc * dt;
       // uranium
       let uRate = C.URANIUM_BASE_RATE, hasPlant = false;
       for (const e of n.st.enrich) if (G.isActive(e)) { hasPlant = true; uRate += C.ENRICH_RATE * e.level; }
       uRate *= G.mod(n, 'uranium') * (quota ? 0.5 : 1);
-      if (hasPlant || n.uranium < C.URANIUM_CAP_NO_DEPOSIT) {
+      const uCap = C.URANIUM_CAP_NO_DEPOSIT * G.mod(n, 'uCap');               // War Stockpiles
+      if (hasPlant || n.uranium < uCap) {
         n.uranium += uRate * dt;
-        if (!hasPlant && n.uranium > C.URANIUM_CAP_NO_DEPOSIT) n.uranium = C.URANIUM_CAP_NO_DEPOSIT;
+        if (!hasPlant && n.uranium > uCap) n.uranium = uCap;
       }
       n.uCapped = !hasPlant;
       n.uRate = uRate;
@@ -5168,7 +5222,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     }
     if (up) {
       if (up.build > 0) return { ok: false, reason: 'Still under construction' };
-      if (up.level >= 9) return { ok: false, reason: 'Maximum level' };
+      if (up.level >= (b.maxLevel || 9)) return { ok: false, reason: 'Maximum level' };
       return { ok: true, tile: up.tile, upgrade: up };
     }
     if (!World.land[t] || S.owner[t] !== n.id) return { ok: false, reason: 'Must be your land' };
@@ -5208,7 +5262,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
   };
 
   // perform placement (player or AI). returns struct/ship or null
-  Eco.place = function (n, type, t, quiet) {
+  Eco.place = function (n, type, t, quiet, extra) {
     const chk = Eco.checkPlace(n, type, t);
     if (!chk.ok) {
       if (n.isPlayer && !quiet) { MP.SFX.play('error'); MP.Game.toast(chk.reason, 'bad'); if (chk.needDeposit) MP.Game.notify('build.need_deposit', {}); else MP.Game.notify('build.bad_spot', { reason: chk.reason }); }
@@ -5239,7 +5293,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       s.build = time; s.buildMax = time;
       if (n.isPlayer) MP.SFX.play('upgrade');
     } else {
-      s = G.addStruct(n, type, chk.tile, { build: time, buildMax: time, depositTile: chk.deposit ? chk.deposit.tile : undefined });
+      s = G.addStruct(n, type, chk.tile, Object.assign({ build: time, buildMax: time, depositTile: chk.deposit ? chk.deposit.tile : undefined }, extra || {}));
       if (n.isPlayer) MP.SFX.play('build');
     }
     S.roadsDirty = true;
@@ -5593,6 +5647,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
   War.tileCost = function (at, t) {
     const S = G.S, a = S.nations[at.from], v = World.terr[t];
     const w = World.W, x = t % w, y = (t / w) | 0;
+    let fresh = 1;
     let cost = C.TERRAIN_COST[v & 3] * C.ELEV_COST[v >> 2];
     let slow = 1 / C.ELEV_SPEED[v >> 2];
     if (at.to) {
@@ -5602,19 +5657,23 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       cost *= G.mod(d, 'defendCost');
       const fi = fortInfo(at.to, x, y, at.from);
       if (fi.n) { const sp = G.mod(a, 'sappers'); cost *= fi.cm * sp * (fi.n > 1 ? 1.5 : 1); slow *= fi.sm * sp * (fi.n > 1 ? 1.3 : 1); }
+      slow *= G.mod(d, 'defendSlow');                                   // Honor-First: invaders advance 5% slower
+      // MG placement covering this ground: the invader is slowed, bleeds, and what it takes stays fresh longer
+      if (d.st.mg && d.st.mg.length && MP.Emp) {
+        const mg = MP.Emp.mgAt(at.to, x + 0.5, y + 0.5);
+        if (mg) { const e = MP.Emp.mgEffect(mg); cost *= e.loss; slow *= e.slow; fresh = e.fresh; mg.fireUntil = S.t + 1.2; mg.fireAt = [x + 0.5, y + 0.5]; }
+      }
       // Scorched Earth holdouts: encircled pockets, and everything left once the capital has fallen, cost ×5 to crush
       if (G.has(d, 'scorched') && (d.capitalFallen || (S.encircled && S.encircled[t] === d.id))) cost *= 5;
       if (S.encircled && S.encircled[t] === d.id && G.has(d, 'lastStand')) cost *= G.mod(d, 'lastStand'); // Last Stand
       // capital garrison: the ground around a capital is the hardest in the nation
-      if (d.capital >= 0 && !d.capRuin) { const gr = C.CAPITAL_GUARD_R + Math.sqrt(d.tiles) / 15, gx = x - d.capX, gy = y - d.capY; if (gx * gx + gy * gy <= gr * gr) { cost *= C.CAPITAL_GUARD_COST; slow *= C.CAPITAL_GUARD_SLOW; } }
+      if (d.capital >= 0 && !d.capRuin) { const gr = (C.CAPITAL_GUARD_R + Math.sqrt(d.tiles) / 15) * G.mod(d, 'capGuard'), gx = x - d.capX, gy = y - d.capY; if (gx * gx + gy * gy <= gr * gr) { cost *= C.CAPITAL_GUARD_COST; slow *= C.CAPITAL_GUARD_SLOW; } }
       // Homeland reclaiming its own soil: 25% cheaper, 3× faster
       if (G.has(a, 'homeland') && S.home[t] === at.from) { cost *= 0.75; slow /= 3; }
       // Scorched Earth: inside one of its lost forts' range it pays 75% less and moves 3× faster;
       // elsewhere, retaking burnt land it once held costs half
       if (G.has(a, 'scorched') && S.inverseForts.size && inInverseFort(at.from, x, y)) { cost *= 0.25; slow /= 3; }
       else if (G.has(a, 'scorched') && S.prevOwner[t] === at.from && G.isSoft(t)) cost *= 0.5;
-      // Blitzkrieg without numbers bleeds
-      if (G.has(a, 'blitzkrieg') && at.troops < at.def + (d.troops / Math.max(1, d.tiles)) * Math.min(at.front.length, 400) * 0.5) cost *= 1.5;
     }
     // concentrated forces near the clicked mark (or the plan's objectives): cheaper and faster there, thinner elsewhere
     if (at.stance === 'broad') cost *= 0.92;          // BROAD FRONT: even pressure along the whole line
@@ -5624,7 +5683,11 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       cost *= 1 - 0.22 * at.press * near + 0.12 * at.press * (1 - near);
       slow *= 1 - 0.35 * at.press * near;
     }
-    cost *= G.mod(a, 'attackCost');
+    cost *= G.mod(a, 'attackCost') * G.mod(a, 'lossMul');                 // Nuclear-First: 15% more losses attacking
+    // drone impact zones: an enemy attacking through one bleeds and slows; attacking into one finds defenders weakened
+    if (MP.Emp && S.droneZones && S.droneZones.length) { const z = MP.Emp.zoneMul(at, x + 0.5, y + 0.5); if (z) { cost *= z.cost; slow *= z.slow; } }
+    // who outnumbers whom (troop-loss buffs counted): momentum for the side that does
+    if (at.costMul) cost *= at.costMul;
     // morale: a shaken attacker pays more, a shaken defender gives way
     if (a.morale != null && a.morale < 1) cost *= 1 + 0.6 * (1 - a.morale);
     if (at.to) { const d = S.nations[at.to]; if (d.morale != null && d.morale < 1) cost *= 0.6 + 0.4 * d.morale; }
@@ -5640,7 +5703,43 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       const m = MP.Div.tileMods(at, x, y);
       cost *= m.cost; slow *= m.slow; digIn = m.digIn;
     }
-    return { cost, slow, digIn };
+    return { cost, slow, digIn, fresh };
+  };
+
+  // ---------------- outnumbering ----------------
+  // Troop-loss buffs decide who really outnumbers whom. If B attacks with 11.5k but loses 25% more on A's soil,
+  // B fights like 9.2k against A's 10k: A outnumbers. The side that outnumbers gains momentum (Blitzkrieg much more).
+  War.forces = function (at) {
+    const S = G.S, a = S.nations[at.from], d = at.to ? S.nations[at.to] : null;
+    if (!d) { at.costMul = 1; at.dLoss = 1; at.ratio = 0; return; }
+    // what the attacker loses more (or less) per tile, from the defender's buffs, its own, and the ground on this front
+    let la = G.mod(d, 'defendCost') * G.mod(a, 'attackCost') * G.mod(a, 'lossMul');
+    let local = 0, k = 0;
+    const f = at.front, step = Math.max(1, Math.floor(f.length / 10));
+    for (let i = 0; i < f.length && k < 12; i += step, k++) {
+      const x = f[i] % World.W + 0.5, y = ((f[i] / World.W) | 0) + 0.5;
+      let m = 1;
+      if (MP.Emp && d.st.mg && d.st.mg.length) { const mg = MP.Emp.mgAt(at.to, x, y); if (mg) m *= MP.Emp.mgEffect(mg).loss; }
+      if (MP.Emp && S.droneZones && S.droneZones.length) { const z = MP.Emp.zoneMul(at, x, y); if (z) m *= z.cost; }
+      local += m;
+    }
+    if (k) la *= local / k;
+    if (la > 1) la = 1 + (la - 1) * G.mod(a, 'feint');           // Feints: the enemy's buffs count for less
+    let ld = G.mod(d, 'lossMul');
+    const A = Math.max(1, at.troops);
+    const share = U.clamp(at.front.length / Math.max(1, d.border.size), 0.05, 1);
+    const D = Math.max(1, at.def + d.troops * share);
+    // Blitzkrieg loses 25% fewer when it outnumbers — which itself counts toward outnumbering
+    const blitzA = G.has(a, 'blitzkrieg'), blitzD = G.has(d, 'blitzkrieg');
+    const ea = A / (la * (blitzA ? 0.75 : 1)), ed = D / (ld * (blitzD ? 0.75 : 1));
+    const aOut = blitzA ? ea > D / ld : A / la > ed;              // each side gets its bonus only if it wins the count with it
+    at.ratio = (A / la) / (D / ld);
+    at.out = aOut;
+    let cm = aOut ? 0.92 * G.mod(a, 'outnumberBonus') : 1.08;
+    if (blitzA) cm = aOut ? 0.75 : 1.5;                          // Blitzkrieg: 25% fewer losses outnumbering, 50% more if not
+    at.costMul = cm;
+    const dOut = !aOut;
+    at.dLoss = (dOut ? 0.92 : 1.08) * ld * (blitzD && dOut && ed > A / la ? 0.75 / 0.92 : 1);
   };
 
   // squared distance to the nearest point of main effort (a click, or the battle plan's objectives / flanks)
@@ -5659,6 +5758,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       if (!a.alive) { at.done = true; continue; }
       if (at.to && (!S.nations[at.to].alive || !G.canAttack(at.from, at.to))) { War.finish(at, true); continue; }
       if (at.to && S.t >= at.defNext) War.aiDefend(at);
+      if (!(at.forceT > S.t)) { at.forceT = S.t + 1; War.forces(at); }
       if (at.press > 0 && !at.foci) at.press = Math.max(0.15, at.press - 0.01 * dt); // a battle plan keeps up the pressure by itself
       let speed = (C.ATTACK_SPEED_BASE + Math.sqrt(Math.max(0, at.troops)) * C.ATTACK_SPEED_SQRT) * G.mod(a, 'attackSpeed');
       if (!at.to) speed *= C.EXPAND_SPEED_MULT;
@@ -5708,15 +5808,15 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
         at.troops -= tc.cost;
         at.budget -= tc.slow;
         at.idle = 0;
-        if (defCost) at.def = Math.max(0, at.def - defCost);
+        if (defCost) at.def = Math.max(0, at.def - defCost * (at.dLoss || 1));
         if (MP.Div) MP.Div.onCapture(at, t % World.W, (t / World.W) | 0, tc.cost);
         if (at.to) {
           const d = S.nations[at.to];
-          const loss = Math.min(d.troops, (d.troops / Math.max(1, d.tiles)) * C.DENSITY_LOSS);
+          const loss = Math.min(d.troops, (d.troops / Math.max(1, d.tiles)) * C.DENSITY_LOSS * (at.dLoss || 1));
           d.troops -= loss;
           d.lastHitBy = at.from; d.lastHitAt = S.t;
         }
-        G.setOwner(t, at.from, C.DUG_IN_SECONDS * (tc.digIn || 1));
+        G.setOwner(t, at.from, C.DUG_IN_SECONDS * (tc.digIn || 1) * (tc.fresh || 1));
         at.captured++;
         for (const u of neighbors(t)) War.pushFront(at, u);
         if (at.to && S.nations[at.to].tiles <= 0) { G.eliminate(at.to, at.from); War.finish(at, true); break; }
@@ -5915,7 +6015,10 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     let c = D.baseCount + Math.floor(Math.sqrt(Math.max(0, n.tiles)) * D.perSqrtTiles) + (n.divExtra || 0);
     if (G.has(n, 'generalStaff')) c += 3;
     if (G.has(n, 'reservePool')) c += 2;
-    return Math.min(D.maxCount + (n.divExtra || 0), c);
+    if (G.has(n, 'divBonus')) c += G.mod(n, 'divBonus');          // Honor-First: 2 more divisions
+    c = Math.min(D.maxCount + (n.divExtra || 0) + (G.has(n, 'divBonus') ? G.mod(n, 'divBonus') : 0), c);
+    if (G.has(n, 'divCount')) c = Math.max(1, Math.round(c * G.mod(n, 'divCount'))); // Nuclear-First: half the divisions
+    return c;
   };
   Div.maxSize = function (n, d) {
     const inf = (D.infSize + D.infCapShare * (n.cap || C.CAP_BASE)) * (1 + 0.3 * (n.divLevel || 0));
@@ -5923,13 +6026,16 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
   };
   Div.power = function (d) {
     const n = G.S.nations[d.owner];
-    let mul = d.type === 'arm' ? D.armorPower : D.infPower + (D.gearBonus[d.gear] || 0);
+    // drones: a drone hub in range doubles the swarm (and Drone Corps adds 15%)
+    let mul = d.type === 'arm' ? D.armorPower : D.infPower + (D.gearBonus[d.gear] || 0) * (d.gear === 'drones' && d.hubs ? 2 : 1);
+    if (d.gear === 'drones') mul *= G.mod(n, 'droneDiv');
     if (d.type === 'inf') mul *= G.mod(n, 'infPower');
     if (d.trainedFull) mul *= G.has(n, 'veteran') ? 2.4 : D.trainedMul;
     if (!d.supplied) mul *= G.has(n, 'fieldDepot') ? 0.85 : D.unsupplied;
     return d.size * mul;
   };
-  Div.radius = (d) => (d.type === 'arm' ? D.armorRadius : D.radius) * G.mod(G.S.nations[d.owner], 'divRadius');
+  // drone hubs in range push a drone division's harassment 25% further each (stackable, up to 3 hubs)
+  Div.radius = (d) => (d.type === 'arm' ? D.armorRadius : D.radius) * G.mod(G.S.nations[d.owner], 'divRadius') * (d.gear === 'drones' && d.hubs ? Math.pow(1.25, d.hubs) : 1);
 
   function spawnDiv(n, type) {
     const S = G.S;
@@ -6037,7 +6143,9 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       for (const d of divs) {
         const ms = Div.maxSize(n, d);
         d.supplied = supplyCheck(n, d);
-        if (d.size < ms && d.supplied && n.troops > 1000) { const add = Math.min(ms - d.size, ms * refill * (d.size < ms * 0.2 ? 4 : 1), n.troops * 0.02); d.size += add; n.troops -= add; }
+        d.hubs = MP.Emp && n.st.drone && n.st.drone.length ? MP.Emp.hubsAt(n, d.x, d.y) : 0;
+        const rf = refill * (d.gear === 'drones' && d.hubs ? 1.5 : 1);          // drone hub: swarms refilled 50% faster
+        if (d.size < ms && d.supplied && n.troops > 1000) { const add = Math.min(ms - d.size, ms * rf * (d.size < ms * 0.2 ? 4 : 1), n.troops * 0.02); d.size += add; n.troops -= add; }
         if (d.training) {
           d.trained += 1 / (D.trainTime * G.mod(n, 'trainTime'));
           if (d.trained >= 1) { d.trained = 1; d.training = false; d.trainedFull = true; if (n.isPlayer) MP.FX.ping(d.x, d.y, [255, 210, 31]); }
@@ -6535,6 +6643,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
   };
   Div.raiseCost = (n) => Math.round(D.raiseCost * ((n.divExtra || 0) + 1) * G.mod(n, 'divCost'));
   Div.raise = function (n) {
+    if (G.has(n, 'noRaise')) return { ok: false, reason: 'Nuclear-First, Men-Second cannot raise new divisions' };
     const c = Div.raiseCost(n);
     if (n.credits < c) return { ok: false, reason: `A new division costs ${U.fmtK(c)} credits` };
     n.credits -= c; n.divExtra = (n.divExtra || 0) + 1;
@@ -6915,8 +7024,8 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
 
   // ---------------- research ----------------
   Wp.researchCost = function (n, w) {
-    const r = C.WEAPON[w].research;
-    return { credits: r[0], u: r[1], time: r[2] * G.mod(n, 'research') };
+    const r = C.WEAPON[w].research, m = G.mod(n, 'researchCost');
+    return { credits: Math.round(r[0] * m), u: Math.round(r[1] * m), time: r[2] * G.mod(n, 'research') };
   };
   Wp.canResearch = function (n, w) {
     if (n.research[w]) return { ok: false, reason: 'Already researched' };
@@ -6953,6 +7062,11 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     let mul = G.S.defcon === 1 ? C.DEFCON_DISCOUNT : 1;
     if (C.WEAPON[w].nuclear && G.S.council.effects.some((e) => e.id === 'testban')) mul *= 1.5;
     if (w === 'Airstrike') mul *= G.mod(n, 'airCost');
+    if (C.WEAPON[w].nuclear) {
+      mul *= G.mod(n, 'nukeFire');                                   // Honor-First: nuclear weapons cost 25% more to fire
+      // Nuclear-First: paid in uranium only (the credit price converts at 200 credits per uranium)
+      if (G.has(n, 'nukeUranium')) return { credits: 0, u: Math.round((c[1] + c[0] / 200) * mul) };
+    }
     return { credits: Math.round(c[0] * mul), u: Math.round(c[1] * mul) };
   };
 
@@ -7327,6 +7441,232 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     }
     for (const [o, c] of cnt) { const n = S.nations[o]; if (n) n.falloutFrac = Math.min(1, c / Math.max(1, n.tiles)); }
   };
+})();
+
+;
+/* ==== src/js/15b_emplacements.js ==== */
+/* MIDNIGHT PROTOCOL — emplacements: MG placements (aimed cones of fire) and drone hubs (drone support for
+   divisions, swarms that fly to the front and burst over enemy positions). */
+(function () {
+  'use strict';
+  const MP = window.MP, U = MP.U, C = MP.CONFIG, World = MP.World, G = MP.G;
+  const Emp = (MP.Emp = {});
+  const M = C.MG, DR = C.DRONE;
+
+  const atWar = (a, b) => { const S = G.S, na = S.nations[a]; return !!(na && b && a !== b && na.wars.has(b) && !G.isAllied(a, b)); };
+  Emp.atWar = atWar;
+
+  // ---------------- MG placements ----------------
+  Emp.mgRange = (s) => M.range * Math.pow(M.grow, Math.min(3, s.level) - 1);
+  Emp.mgHalf = (s) => Math.min(1.3, M.half * Math.pow(M.grow, Math.min(3, s.level) - 1) * G.mod(G.S.nations[s.owner], 'mgArc'));
+  Emp.inCone = function (s, x, y) {
+    const dx = x - (s.x + 0.5), dy = y - (s.y + 0.5), R = Emp.mgRange(s);
+    const d2 = dx * dx + dy * dy;
+    if (d2 > R * R) return false;
+    if (d2 < 1) return true;
+    let da = Math.atan2(dy, dx) - (s.aim || 0);
+    while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
+    return Math.abs(da) <= Emp.mgHalf(s);
+  };
+  // the strongest of defender's MG cones covering (x, y): enemies there are slowed, bleed, and their gains stay fresh
+  Emp.mgAt = function (defId, x, y) {
+    const S = G.S, d = S.nations[defId];
+    if (!d || !d.st.mg || !d.st.mg.length) return null;
+    let best = null;
+    for (const s of d.st.mg) if (G.isActive(s) && (!best || s.level > best.level) && Emp.inCone(s, x, y)) best = s;
+    return best;
+  };
+  Emp.mgEffect = function (s) {
+    const o = G.S.nations[s.owner], L = Math.min(3, s.level), pw = G.mod(o, 'mgPower');
+    const extra = G.has(o, 'mgLoss') ? G.mod(o, 'mgLoss') : 0; // Belt-Fed Guns
+    return { loss: 1 + (M.loss + M.step * (L - 1) + extra) * pw, slow: 1 + (M.slow + M.step * (L - 1)) * pw, fresh: M.freshMul };
+  };
+
+  // ---------------- drone hubs ----------------
+  Emp.hubZone = (s) => DR.zone + DR.zoneStep * (s.level - 1);
+  Emp.hubReach = (s) => DR.reach + DR.reachStep * (s.level - 1);
+  Emp.hubTrigger = (s) => DR.trigger + 5 * (s.level - 1);
+  Emp.hubAoe = (s) => Math.min(DR.aoeMax, DR.aoe + DR.aoeStep * (s.level - 1)) * G.mod(G.S.nations[s.owner], 'droneAoe');
+  Emp.hubSwarms = (s) => Math.min(9, s.level) + (G.has(G.S.nations[s.owner], 'droneExtra') ? 1 : 0);
+  // own drone hubs covering (x, y) (support for drone divisions; stackable up to 3)
+  Emp.hubsAt = function (n, x, y) {
+    if (!n.st.drone || !n.st.drone.length) return 0;
+    let c = 0;
+    for (const s of n.st.drone) { if (!G.isActive(s)) continue; const r = Emp.hubZone(s); if (U.dist2(s.x, s.y, x, y) <= r * r) c++; }
+    return Math.min(3, c);
+  };
+  // drone impact zones: an enemy attacking through one is slowed and bleeds 25%; our own attack into it finds defenders weakened
+  Emp.zoneMul = function (at, x, y) {
+    const S = G.S;
+    if (!S.droneZones || !S.droneZones.length) return null;
+    let cost = 1, slow = 1;
+    for (const z of S.droneZones) {
+      if (z.until <= S.t || U.dist2(z.x, z.y, x, y) > z.r * z.r) continue;
+      if (z.owner === at.from || G.isAllied(z.owner, at.from)) { if (at.to && atWar(z.owner, at.to)) cost = Math.min(cost, 0.8); }
+      else if (atWar(z.owner, at.from)) { cost = Math.max(cost, DR.mul); slow = Math.max(slow, DR.mul); }
+    }
+    return cost !== 1 || slow !== 1 ? { cost, slow } : null;
+  };
+
+  // ---------------- per tick ----------------
+  let acc = 0;
+  Emp.tick = function (dt) {
+    const S = G.S;
+    S.swarms = S.swarms || []; S.droneZones = S.droneZones || []; S.droneImpacts = S.droneImpacts || [];
+    moveSwarms(dt);
+    acc += dt;
+    if (acc < 1) return;
+    acc = 0;
+    for (let i = S.droneZones.length - 1; i >= 0; i--) if (S.droneZones[i].until <= S.t) S.droneZones.splice(i, 1);
+    for (let i = S.droneImpacts.length - 1; i >= 0; i--) if (S.droneImpacts[i].until <= S.t) S.droneImpacts.splice(i, 1);
+    for (const n of S.nations) {
+      if (!n || !n.alive || !n.spawned) continue;
+      if (n.st.mg && n.st.mg.length) for (const s of n.st.mg) if (G.isActive(s)) tickMG(n, s);
+      if (n.st.drone && n.st.drone.length) for (const s of n.st.drone) if (G.isActive(s)) tickHub(n, s);
+    }
+    interceptSwarms();
+  };
+
+  // MGs fire at invading fronts in their cone (marked by combat) and at enemy divisions there; 30 s of continuous
+  // fire turns enemy-held ground in the cone fresh
+  function tickMG(n, s) {
+    const S = G.S;
+    let target = null;
+    for (const o of n.wars) {
+      const e = S.nations[o];
+      if (!e || !e.alive || !e.divs) continue;
+      for (const d of e.divs) if (d.mode !== 'garrison' && Emp.inCone(s, d.x, d.y)) { target = d; break; }
+      if (target) break;
+    }
+    if (target) {
+      const L = Math.min(3, s.level);
+      target.size = Math.max(0, target.size - target.size * (0.02 + 0.01 * L) * G.mod(n, 'mgPower'));
+      target.vis = S.t + C.DIV.visibleFor;
+      s.fireUntil = S.t + 1.2; s.fireAt = [target.x, target.y];
+    }
+    const firing = s.fireUntil > S.t;
+    s.fireT = firing ? (s.fireT || 0) + 1 : 0;
+    if (s.fireT >= M.suppress && s.fireT % 5 === 0) {
+      const R = Emp.mgRange(s), x0 = Math.max(0, Math.floor(s.x - R)), x1 = Math.min(World.W - 1, Math.ceil(s.x + R));
+      const y0 = Math.max(0, Math.floor(s.y - R)), y1 = Math.min(World.H - 1, Math.ceil(s.y + R));
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const t = x + y * World.W, o = S.owner[t];
+        if (o && atWar(n.id, o) && Emp.inCone(s, x + 0.5, y + 0.5)) G.markSoft(t, 10);
+      }
+    }
+  }
+
+  // a drone hub launches swarms when the enemy front or enemy divisions come within its trigger range
+  function tickHub(n, s) {
+    const S = G.S;
+    if (!s.prio) s.prio = 'front';
+    if (!s.mode) s.mode = 'spread';
+    const slots = Emp.hubSwarms(s);
+    s.cds = s.cds || [];
+    while (s.cds.length < slots) s.cds.push(0);
+    const ready = [];
+    for (let i = 0; i < slots; i++) if (s.cds[i] <= S.t) ready.push(i);
+    if (!ready.length) return;
+    const trig = Emp.hubTrigger(s), reach = Emp.hubReach(s);
+    // threats: fronts of attacks between us and an enemy, and enemy divisions
+    const fronts = [], divs = [], blds = [];
+    for (const at of S.attacks) {
+      if (at.done || !at.to) continue;
+      let foe = 0;
+      if (at.to === n.id && atWar(n.id, at.from)) foe = at.from;
+      else if (at.from === n.id && atWar(n.id, at.to)) foe = at.to;
+      if (!foe) continue;
+      const f = at.front, step = Math.max(1, Math.floor(f.length / 60));
+      for (let i = 0; i < f.length; i += step) { const x = f[i] % World.W, y = (f[i] / World.W) | 0; const d2 = U.dist2(x, y, s.x, s.y); if (d2 <= reach * reach) fronts.push([x + 0.5, y + 0.5, d2]); }
+    }
+    for (const o of n.wars) {
+      const e = S.nations[o];
+      if (!e || !e.alive || !atWar(n.id, o)) continue;
+      if (e.divs) for (const d of e.divs) { if (d.mode === 'garrison') continue; const d2 = U.dist2(d.x, d.y, s.x, s.y); if (d2 <= reach * reach) divs.push([d.x, d.y, d2, d]); }
+      for (const st of S.structs) { if (st.owner !== o || !['fort', 'mg', 'drone', 'sam', 'radar', 'silo', 'abm', 'laser'].includes(st.type)) continue; const d2 = U.dist2(st.x, st.y, s.x, s.y); if (d2 <= reach * reach) blds.push([st.x + 0.5, st.y + 0.5, d2]); }
+    }
+    const triggered = fronts.some((p) => p[2] <= trig * trig) || divs.some((p) => p[2] <= trig * trig);
+    if (!triggered) return;
+    let pool = s.prio === 'divisions' ? divs : s.prio === 'buildings' ? blds : fronts;
+    if (!pool.length) pool = fronts.length ? fronts : divs.length ? divs : blds;
+    if (!pool.length) return;
+    pool.sort((a, b) => a[2] - b[2]);
+    const aoe = Emp.hubAoe(s);
+    const picks = [];
+    if (s.mode === 'stack') { for (let i = 0; i < Math.min(DR.stackMax, ready.length); i++) picks.push(pool[0]); }
+    else {
+      for (const p of pool) {
+        if (picks.length >= ready.length) break;
+        if (picks.every((q) => U.dist2(q[0], q[1], p[0], p[1]) > aoe * aoe)) picks.push(p);
+      }
+      // more swarms than distinct targets: the rest stack on the nearest (max 3 on one target)
+      for (let i = 0; picks.length < ready.length && i < DR.stackMax - 1; i++) picks.push(pool[0]);
+    }
+    picks.forEach((p, i) => {
+      const slot = ready[i];
+      s.cds[slot] = S.t + DR.cd * G.mod(n, 'droneCd');
+      S.swarms.push({ id: (S._swarmId = (S._swarmId || 0) + 1), owner: n.id, x: s.x + 0.5, y: s.y + 0.5, tx: p[0], ty: p[1], aoe,
+        tdiv: p[3] ? { owner: p[3].owner, id: p[3].id } : null, born: S.t, seed: Math.random() * 100 });
+    });
+    if (n.isPlayer && picks.length) MP.SFX.play('jet', s.x, s.y);
+  }
+
+  function moveSwarms(dt) {
+    const S = G.S;
+    for (let i = S.swarms.length - 1; i >= 0; i--) {
+      const w = S.swarms[i];
+      if (w.tdiv) { const d = MP.Div.byId(w.tdiv.owner, w.tdiv.id); if (d) { w.tx = d.x; w.ty = d.y; } }
+      const dx = w.tx - w.x, dy = w.ty - w.y, L = Math.hypot(dx, dy), sp = DR.speed * dt;
+      if (L <= sp) { S.swarms.splice(i, 1); impact(w); continue; }
+      w.x += dx / L * sp; w.y += dy / L * sp;
+      if (S.t - w.born > 90) S.swarms.splice(i, 1);
+    }
+  }
+
+  // MG placements shoot swarms down as they fly through a cone of fire
+  function interceptSwarms() {
+    const S = G.S;
+    for (let i = S.swarms.length - 1; i >= 0; i--) {
+      const w = S.swarms[i], owner = S.nations[w.owner];
+      for (const n of S.nations) {
+        if (!n || !n.alive || !n.st.mg || !n.st.mg.length || !atWar(n.id, w.owner)) continue;
+        let shot = false;
+        for (const s of n.st.mg) {
+          if (!G.isActive(s) || !Emp.inCone(s, w.x, w.y)) continue;
+          s.fireUntil = S.t + 1.2; s.fireAt = [w.x, w.y];
+          if (S.rng() < M.aaChance * Math.min(3, s.level) * G.mod(n, 'mgAA') * G.mod(owner, 'droneEvade')) { shot = true; break; }
+        }
+        if (shot) {
+          S.swarms.splice(i, 1);
+          MP.FX && MP.FX.burst(w.x, w.y, [255, 200, 90], 5);
+          const p = G.player();
+          if (p && w.owner === p.id) MP.Game.wire('IMINT', 'A DRONE SWARM WAS SHOT DOWN BY ENEMY MACHINE GUNS', 'bad');
+          break;
+        }
+      }
+    }
+  }
+
+  // the burst: a 2-second string of explosions, then 10 s of degraded enemies in the area
+  function impact(w) {
+    const S = G.S, owner = S.nations[w.owner];
+    S.droneImpacts.push({ x: w.x, y: w.y, r: w.aoe, owner: w.owner, t0: S.t, until: S.t + DR.burst });
+    S.droneZones.push({ x: w.x, y: w.y, r: w.aoe, owner: w.owner, until: S.t + DR.debuff });
+    const hit = new Set();
+    for (const n of S.nations) {
+      if (!n || !n.alive || !n.divs || !atWar(w.owner, n.id)) continue;
+      for (const d of n.divs) if (d.mode !== 'garrison' && U.dist2(d.x, d.y, w.x, w.y) <= w.aoe * w.aoe) { d.size *= 0.75; d.vis = S.t + C.DIV.visibleFor; hit.add(n.id); }
+    }
+    const t = Math.floor(w.x) + Math.floor(w.y) * World.W, o = S.owner[t];
+    if (o && atWar(w.owner, o)) hit.add(o);
+    for (const id of hit) {
+      const n = S.nations[id];
+      n.morale = Math.max(G.has(n, 'moraleFloor') ? G.mod(n, 'moraleFloor') : 0, (n.morale == null ? 1 : n.morale) - 0.03);
+    }
+    const p = G.player();
+    if (p && (w.owner === p.id || hit.has(p.id))) MP.SFX.play('explodeSmall', w.x, w.y, 0.8);
+    if (owner && owner.isPlayer && hit.size) MP.Game.wire('IMINT', 'DRONE SWARM STRIKE ON TARGET', 'good');
+  }
 })();
 
 ;
@@ -8072,6 +8412,9 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       if (v > threat) { threat = v; threatId = o; }
     }
     if (threat > 0.8) opts.push(['fort', (threat - 0.6) * 2 * pers.defense + (n.doctrine === 'fortress' ? 1 : 0)]);
+    // MG placements on the threatened border; drone hubs once the economy can carry them
+    if (threat > 0.6 && S.phase === 'play') opts.push(['mg', lv('mg') < 2 + n.tiles / 2500 ? threat * 1.1 * pers.defense + (n.doctrine === 'attrition' ? 1.2 : 0) : 0.05]);
+    if (threat > 0.5 && facs >= 1 && n.credits > 25000 && S.phase === 'play') opts.push(['drone', lv('drone') < 1 + n.tiles / 10000 ? 0.7 + (n.doctrine === 'swarm' ? 1.5 : 0) : 0.05]);
     if (S.phase === 'play' && S.defcon <= 4) {
       const anyMissile = n.research.Tactical || n.research.ICBM || n.research.Hypersonic || n.research.EMP;
       if (anyMissile) opts.push(['silo', lv('silo') < 1 + pers.nuke * 2.5 ? 1.6 * pers.nuke : 0.1]);
@@ -8101,6 +8444,18 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     } else if (type === 'port') {
       const coastT = ai.borderArr.filter((t) => World.coast[t]);
       for (let k = 0; k < 6 && !ok && coastT.length; k++) ok = tryBuild(n, 'port', coastT[S.rng.int(coastT.length)]);
+    } else if (type === 'mg' || type === 'drone') {
+      // on (MG) or behind (drone hub) the border facing the threat; an MG aims straight at the enemy
+      const cand = ai.borderArr.filter((t) => { const ns = [t - 1, t + 1, t - World.W, t + World.W]; return ns.some((u) => u >= 0 && u < World.N && S.owner[u] === threatId); });
+      for (let k = 0; k < 6 && !ok && cand.length; k++) {
+        const t = cand[S.rng.int(cand.length)], tx = t % World.W, ty = (t / World.W) | 0;
+        const back = type === 'mg' ? 2 : 18;
+        const vx = n.capX - tx, vy = n.capY - ty, L = Math.hypot(vx, vy) || 1;
+        const px = Math.round(tx + vx / L * back), py = Math.round(ty + vy / L * back), pt = px + py * World.W;
+        if (pt < 0 || pt >= World.N || S.owner[pt] !== n.id || !MP.Eco.canAfford(n, type)) continue;
+        if (!MP.Eco.checkPlace(n, type, pt).ok) continue;
+        ok = !!MP.Eco.place(n, type, pt, true, type === 'mg' ? { aim: Math.atan2(ty - py, tx - px) } : { prio: S.rng() < 0.5 ? 'front' : 'divisions' });
+      }
     } else if (type === 'fort') {
       // a border tile facing the threat, nudged inward
       const cand = ai.borderArr.filter((t) => {
@@ -8620,7 +8975,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
   Game.setupAliens = function (S, opts, rng) {
     const n = G.addNation({ name: 'VOID ARMADA', flag: C.ALIEN_FLAG, color: [125, 255, 90], isAlien: true, personality: 'hawk', difficulty: 'nightmare', doctrine: 'blitzkrieg' });
     // juggernaut: hyper-fast construction, 5× economy, orbital strikes from the first minute
-    Object.assign(n.mods, { income: 5, uranium: 5, growth: 2, cap: 2.5, buildSpeed: 0.1, attackSpeed: 1.15, orbitalCd: 0.35, nukeDamage: 0.7, alien: 1, intercept: 1.2, defendCost: 1.6 });
+    Object.assign(n.mods, { income: 5, uranium: 5, growth: 2, cap: 2.5, buildSpeed: 0.1, attackSpeed: 1.15, orbitalCd: 0.35, nukeDamage: 0.7, alien: 1, intercept: 1.2, defendCost: 1.3 });
     MP.AI.init(n);
     S.alienId = n.id;
     S.alienGrace = opts.map === 'preset' ? 30 : 300;
@@ -8720,6 +9075,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       G.resolveCapFalls();
       MP.Naval.tick(dt);
       MP.Weapons.tick(dt);
+      MP.Emp && MP.Emp.tick(dt);
       G.resolveCapFalls();
       MP.Diplo.tick(dt);
       MP.Weather.tick(dt);
@@ -8769,11 +9125,39 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     }
     S.spawnSchedule = [];
     for (const n of S.nations) if (n && !n.spawned) n.alive = false;
+    for (const n of S.nations) if (n && n.alive && G.has(n, 'spawnSilo')) Game.grantSilo(n);
     S.phase = 'play';
     S.playStart = S.t;
     Game.tut('tut.expand');
     setTimeout(() => G.S === S && Game.tut('tut.attack'), 15000);
     MP.SFX.play('phase');
+  };
+
+  // Nuclear-First, Men-Second starts with a silo next to the capital (it still waits for DEFCON 4 and research)
+  Game.grantSilo = function (n) {
+    const S = G.S, W = World.W;
+    if (n.st.silo.length) return;
+    for (let r = 3; r < 30; r += 2) for (let k = 0; k < 12; k++) {
+      const a = k / 12 * Math.PI * 2, t = Math.round(n.capX + Math.cos(a) * r) + Math.round(n.capY + Math.sin(a) * r) * W;
+      if (t < 0 || t >= World.N || S.owner[t] !== n.id) continue;
+      const chk = MP.Eco.checkPlace(n, 'silo', t);
+      if (chk.ok && !chk.upgrade) { G.addStruct(n, 'silo', chk.tile, { build: 0, buildMax: 0 }); if (n.isPlayer) Game.wire('ADVISOR', 'NUCLEAR-FIRST: A SILO STANDS READY BY THE CAPITAL', 'good'); return; }
+    }
+  };
+  // Partisan War: enemies holding a partisan nation's homeland bleed troops (checked every 10 s, sampled)
+  Game.tickPartisans = function () {
+    const S = G.S;
+    const parts = G.alive().filter((n) => G.has(n, 'partisan'));
+    if (!parts.length) return;
+    const counts = new Map(), STRIDE = 13;
+    for (let t = (S.t * 7) % STRIDE | 0; t < World.N; t += STRIDE) {
+      const h = S.home[t], o = S.owner[t];
+      if (!h || !o || h === o) continue;
+      const p = S.nations[h];
+      if (!p || !p.alive || !G.has(p, 'partisan') || !p.wars.has(o)) continue;
+      counts.set(o, (counts.get(o) || 0) + STRIDE);
+    }
+    for (const [o, c] of counts) { const e = S.nations[o]; if (e && e.alive) e.troops = Math.max(0, e.troops - c * 6); }
   };
 
   Game.elapsed = () => (G.S.phase === 'play' || G.S.phase === 'over') ? G.S.t - G.S.playStart : 0;
@@ -8796,10 +9180,13 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
   Game.capitalStruck = function (v, byId, w) {
     const S = G.S, a = S.nations[byId];
     if (!v || !v.alive || v.isAlien || v.capital < 0 || S.phase !== 'play') return;
-    v.morale = Math.max(0, (v.morale == null ? 1 : v.morale) - CS.moraleHit * G.mod(v, 'moraleLoss') * (a ? G.mod(a, 'moraleShock') : 1));
+    v.morale = Math.max(G.has(v, 'moraleFloor') ? G.mod(v, 'moraleFloor') : 0, (v.morale == null ? 1 : v.morale) - CS.moraleHit * G.mod(v, 'moraleLoss') * (a ? G.mod(a, 'moraleShock') : 1));
     const missile = w !== 'Orbital';
-    if (missile && a && a.alive && !G.isAllied(a.id, v.id)) {
-      const chance = Math.min(0.95, CS.surrender * G.mod(v, 'surrender') * G.mod(a, 'shockAwe'));
+    if (missile && a && a.alive && !a.isAlien && !G.isAllied(a.id, v.id)) { // nobody surrenders to the Void Armada
+      // Honor-First never surrenders on the spot; Nuclear-First nukes add 30% against every doctrine
+      let chance = G.has(v, 'capResist') ? 0 : CS.surrender * G.mod(v, 'surrender') * G.mod(a, 'shockAwe');
+      if (C.WEAPON[w] && C.WEAPON[w].nuclear && G.has(a, 'nukeSurrender')) chance += G.mod(a, 'nukeSurrender');
+      chance = Math.min(0.95, chance);
       if (S.rng() < chance) { Game.surrender(v, a, 'strike'); return; }
     }
     const fresh = !v.capRuin;
@@ -8824,7 +9211,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
   // the government signs everything over: land, buildings, half its treasury, a quarter of its army
   Game.surrender = function (v, a, why) {
     const S = G.S;
-    if (!v || !v.alive || !a || !a.alive || v === a) return false;
+    if (!v || !v.alive || !a || !a.alive || v === a || a.isAlien) return false;
     Game.wire('FLASH', `${v.name} SURRENDERS TO ${a.name}`, v.isPlayer ? 'bad' : a.isPlayer ? 'good' : 'flash');
     if (a.isPlayer) { Game.notify('capital.surrender_enemy', { text: `${v.name} has surrendered. Their land and everything on it is ours.`, priority: 3 }); MP.SFX.play('milestone'); S.stats.capitals++; }
     a.credits += v.credits * 0.5; a.uranium += v.uranium * 0.5; a.troops += v.troops * 0.25;
@@ -8846,7 +9233,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       if (!n || !n.alive || !n.spawned) continue;
       if (n.morale == null) n.morale = 1;
       if (!n.capRuin) { if (n.morale < 1) n.morale = Math.min(1, n.morale + CS.moraleRegen * G.mod(n, 'rally')); continue; }
-      n.morale = Math.max(0.15, n.morale - 0.0015);
+      n.morale = Math.max(G.has(n, 'moraleFloor') ? G.mod(n, 'moraleFloor') : 0.15, n.morale - 0.0015);
       const r = n.capRuin;
       if (n.capital < 0) { n.capRuin = null; continue; }          // taken by land: the normal rules apply
       if (r.rebuildUntil && S.t >= r.rebuildUntil && S.t <= r.deadline + 0.5) {
@@ -8857,9 +9244,9 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       }
       if (S.t >= r.deadline) {
         let to = S.nations[r.by];
-        if (!to || !to.alive || G.isAllied(to.id, n.id)) {
+        if (!to || !to.alive || to.isAlien || G.isAllied(to.id, n.id)) {
           to = null;
-          for (const o of n.wars) { const e = S.nations[o]; if (e && e.alive && !G.isAllied(e.id, n.id) && (!to || e.tiles > to.tiles)) to = e; }
+          for (const o of n.wars) { const e = S.nations[o]; if (e && e.alive && !e.isAlien && !G.isAllied(e.id, n.id) && (!to || e.tiles > to.tiles)) to = e; }
         }
         if (to) { Game.surrender(n, to, 'deadline'); continue; }
         n.capRuin = null; // nobody left to surrender to: the government survives
@@ -8874,6 +9261,8 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     const S = G.S;
     S._capT = (S._capT || 0) + dt;
     if (S._capT >= 1) { S._capT = 0; Game.tickCapitals(); }
+    S._partT = (S._partT || 0) + dt;
+    if (S._partT >= 10) { S._partT = 0; Game.tickPartisans(); }
     const el = Game.elapsed();
     // clock
     const frozen = S.council.effects.some((e) => e.id === 'testban');
@@ -9097,7 +9486,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       puppetId: S.puppetId || 0, ghostForts: Array.from(S.ghostForts.entries()), inverseForts: Array.from(S.inverseForts.entries()),
       alien: S.alienId ? { grace: S.alienGrace, site: S.alienSite, landed: !!S.alienLanded, revealed: !!S.alienRevealed } : null, presetMode: !!S.presetMode,
       structs: S.structs.map((s) => ({ id: s.id, type: s.type, owner: s.owner, tile: s.tile, level: s.level, build: s.build, buildMax: s.buildMax,
-        disabledUntil: s.disabledUntil - S.t, ammo: s.ammo, reload: s.reload, ready: s.ready, siloT: s.siloT, depositTile: s.depositTile })),
+        disabledUntil: s.disabledUntil - S.t, ammo: s.ammo, reload: s.reload, ready: s.ready, siloT: s.siloT, depositTile: s.depositTile, aim: s.aim, prio: s.prio, mode: s.mode })),
       attacks: S.attacks.filter((a) => !a.done).map((a) => ({ from: a.from, to: a.to, troops: a.troops })),
       ships: S.ships.filter((s) => s.kind !== 'trade').map((s) => ({ kind: s.kind, owner: s.owner, x: s.x, y: s.y, hp: s.hp, maxHp: s.maxHp, troops: s.troops,
         landing: s.landing, target: s.target, fuel: s.fuel, state: s.state === 'building' ? 'building' : 'patrol', build: s.build, buildMax: s.buildMax,
@@ -9160,7 +9549,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       n.country = nd.country || 0;
       n.capitalFallen = !!nd.capitalFallen; n.morale = nd.morale == null ? 1 : nd.morale;
       if (nd.capRuin) n.capRuin = { deadline: S.t + nd.capRuin.left, by: nd.capRuin.by, rebuildUntil: nd.capRuin.reb ? S.t + nd.capRuin.reb : 0 };
-      if (nd.isAlien) { n.isAlien = true; Object.assign(n.mods, { income: 5, uranium: 5, growth: 2, cap: 2.5, buildSpeed: 0.1, attackSpeed: 1.15, orbitalCd: 0.35, nukeDamage: 0.7, alien: 1, intercept: 1.2, defendCost: 1.6 }); S.alienId = n.id; }
+      if (nd.isAlien) { n.isAlien = true; Object.assign(n.mods, { income: 5, uranium: 5, growth: 2, cap: 2.5, buildSpeed: 0.1, attackSpeed: 1.15, orbitalCd: 0.35, nukeDamage: 0.7, alien: 1, intercept: 1.2, defendCost: 1.3 }); S.alienId = n.id; }
       if (!n.isPlayer) { MP.AI.init(n); n.ai.grudge = new Map(nd.grudge || []); }
     }
     G.initRelations();
@@ -9181,7 +9570,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       if (!n) continue;
       const s = G.addStruct(n, sd.type, sd.tile, { depositTile: sd.depositTile });
       n.levels[sd.type] += sd.level - 1;
-      Object.assign(s, { level: sd.level, build: sd.build, buildMax: sd.buildMax, disabledUntil: sd.disabledUntil + S.t, ammo: sd.ammo, reload: sd.reload, ready: sd.ready, siloT: sd.siloT });
+      Object.assign(s, { level: sd.level, build: sd.build, buildMax: sd.buildMax, disabledUntil: sd.disabledUntil + S.t, ammo: sd.ammo, reload: sd.reload, ready: sd.ready, siloT: sd.siloT, aim: sd.aim, prio: sd.prio, mode: sd.mode });
     }
     S.nextStructId = Math.max(S.nextStructId, d.nextStructId || 0);
     for (const a of d.attacks) { const n = S.nations[a.from]; if (n && n.alive) { n.troops += a.troops; MP.War.launch(a.from, a.to, a.troops); } }
@@ -9524,6 +9913,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     T('ally', drawAllyLines);
     T('deposits', drawDeposits);
     T('structs', drawStructs);
+    T('emplacements', drawEmplacements);
     T('convoys', drawConvoys);
     T('ships', drawShips);
     T('capitals', drawCapitals);
@@ -9566,6 +9956,11 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
         ctx.strokeStyle = `rgba(200,255,80,${0.25 * life})`; ctx.setLineDash([4, 6]); ctx.lineWidth = 1;
         ctx.beginPath(); ctx.arc(sx, sy, r, 0, 7); ctx.stroke(); ctx.setLineDash([]);
       }
+      // the nuclear symbol over the struck area, fading as the fallout does
+      const tz = Math.max(14, r * 1.3);
+      ctx.globalAlpha = U.clamp(life, 0, 1) * 0.42;
+      MP.Icons.drawGlyph(ctx, 'nuke', sx - tz / 2, sy - tz / 2, tz, '#d8ff50');
+      ctx.globalAlpha = 1;
     }
   }
 
@@ -9635,7 +10030,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     const mode = H && H.mode;
     if (mode && mode.kind === 'build' && R.hover.t >= 0) {
       const type = mode.type;
-      const rangeOf = { factory: C.FACTORY_RANGE, hub: C.HUB_RANGE, fort: p ? G.fortRange(p, 1) : C.FORT_RADIUS, radar: C.DEFENSE.radar.range * (p ? G.mod(p, 'radarRange') : 1),
+      const rangeOf = { factory: C.FACTORY_RANGE, hub: C.HUB_RANGE, fort: p ? G.fortRange(p, 1) : C.FORT_RADIUS, drone: C.DRONE.zone, radar: C.DEFENSE.radar.range * (p ? G.mod(p, 'radarRange') : 1),
         sam: C.DEFENSE.sam.range, abm: C.DEFENSE.abm.range, laser: C.DEFENSE.laser.range, aegis: C.DEFENSE.aegis.range }[type];
       if (rangeOf) circle(R.hover.x + 0.5, R.hover.y + 0.5, rangeOf, 'rgba(255,240,200,0.55)', 'rgba(255,240,200,0.04)');
       // highlight upgrade targets of this type
@@ -9661,7 +10056,8 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     // hovering one of our structures: show its range
     const hs = R.hoverStruct;
     if (hs && !mode) {
-      const rr = hs.type === 'fort' ? G.fortRange(S.nations[hs.owner], hs.level) : hs.type === 'factory' ? C.FACTORY_RANGE : hs.type === 'hub' ? C.HUB_RANGE :
+      if (hs.type === 'drone' && MP.Emp) { circle(hs.x + 0.5, hs.y + 0.5, MP.Emp.hubTrigger(hs), 'rgba(255,120,60,0.6)', 'rgba(255,120,60,0.04)', [4, 4]); circle(hs.x + 0.5, hs.y + 0.5, MP.Emp.hubReach(hs), 'rgba(255,240,200,0.25)', null, [2, 6]); }
+      const rr = hs.type === 'fort' ? G.fortRange(S.nations[hs.owner], hs.level) : hs.type === 'drone' && MP.Emp ? MP.Emp.hubZone(hs) : hs.type === 'factory' ? C.FACTORY_RANGE : hs.type === 'hub' ? C.HUB_RANGE :
         C.DEFENSE[hs.type] ? (C.DEFENSE[hs.type].range * (hs.type === 'radar' ? (1 + 0.25 * (hs.level - 1)) * G.mod(S.nations[hs.owner], 'radarRange') : 1)) : 0;
       if (rr) circle(hs.x, hs.y, rr, 'rgba(255,240,200,0.5)', 'rgba(255,240,200,0.03)');
     }
@@ -9716,6 +10112,77 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     }
   }
 
+  // MG cones of fire (own MGs faintly, hovered or firing ones clearly) and tracers; drone swarms, bursts and zones
+  function coneFill(cx, cy, R, aim, half, fill, stroke) {
+    const [sx, sy] = R2s(cx, cy);
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.arc(sx, sy, R * cam.z, aim - half, aim + half); ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.2; ctx.stroke(); }
+  }
+  const R2s = (x, y) => R.w2s(x, y);
+  function drawEmplacements() {
+    const S = G.S, p = G.player(), E = MP.Emp;
+    if (!E) return;
+    const H = MP.HUD;
+    // placing an MG: preview the cone toward the mouse
+    if (H && H.mode && H.mode.kind === 'build' && H.mode.type === 'mg' && H.mode.aimTile != null && p) {
+      const tx = H.mode.aimTile % World.W + 0.5, ty = ((H.mode.aimTile / World.W) | 0) + 0.5;
+      const aim = Math.atan2(R.hover.wy - ty, R.hover.wx - tx), fake = { x: tx - 0.5, y: ty - 0.5, level: 1, owner: p.id };
+      coneFill(tx, ty, E.mgRange(fake), aim, E.mgHalf(fake), 'rgba(255,210,31,0.16)', 'rgba(255,210,31,0.85)');
+    }
+    for (const s of S.structs) {
+      if (s.type !== 'mg' || s.build > 0 || s.aim == null) continue;
+      const R0 = E.mgRange(s);
+      if (!onScreen(s.x, s.y, R0 * cam.z + 10)) continue;
+      const mine = p && s.owner === p.id, firing = s.fireUntil > S.t, hovered = R.hoverStruct === s;
+      if (!(mine && cam.z > 1.2) && !firing && !hovered) continue;
+      const col = S.nations[s.owner].color;
+      coneFill(s.x + 0.5, s.y + 0.5, R0, s.aim, E.mgHalf(s), firing ? 'rgba(255,90,40,0.12)' : `rgba(${col[0]},${col[1]},${col[2]},${hovered ? 0.14 : 0.06})`, hovered || firing ? 'rgba(255,240,200,0.55)' : null);
+      if (firing && s.fireAt) {
+        const [sx, sy] = R.w2s(s.x + 0.5, s.y + 0.5);
+        for (let k = 0; k < 3; k++) {
+          const jx = s.fireAt[0] + (Math.sin(timeNow * 37 + k * 2.1 + s.id) * 2.5), jy = s.fireAt[1] + (Math.cos(timeNow * 29 + k * 1.7 + s.id) * 2.5);
+          const [ex, ey] = R.w2s(jx, jy);
+          const f = (timeNow * 9 + k / 3) % 1;
+          const ax = sx + (ex - sx) * f, ay = sy + (ey - sy) * f, bx = sx + (ex - sx) * Math.min(1, f + 0.12), by = sy + (ey - sy) * Math.min(1, f + 0.12);
+          ctx.strokeStyle = 'rgba(255,230,120,0.95)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+        }
+        if ((timeNow * 14 | 0) % 2) { ctx.fillStyle = 'rgba(255,220,120,0.9)'; ctx.beginPath(); ctx.arc(sx + Math.cos(s.aim) * 6, sy + Math.sin(s.aim) * 6, 3, 0, 7); ctx.fill(); }
+      }
+    }
+    // degraded zones after a drone burst
+    if (S.droneZones) for (const z of S.droneZones) {
+      if (!onScreen(z.x, z.y, z.r * cam.z)) continue;
+      const [sx, sy] = R.w2s(z.x, z.y), life = U.clamp((z.until - S.t) / C.DRONE.debuff, 0, 1);
+      ctx.strokeStyle = `rgba(255,110,60,${0.45 * life})`; ctx.setLineDash([3, 5]); ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(sx, sy, z.r * cam.z, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = `rgba(255,110,60,${0.07 * life})`; ctx.fill();
+    }
+    // bursts: a string of explosions over 2 seconds
+    if (S.droneImpacts) for (const im of S.droneImpacts) {
+      if (!onScreen(im.x, im.y, im.r * cam.z)) continue;
+      im._next = im._next || 0;
+      if (timeNow >= im._next) {
+        im._next = timeNow + 0.09;
+        const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * im.r;
+        MP.FX.burst(im.x + Math.cos(a) * d, im.y + Math.sin(a) * d, [255, 150 + (Math.random() * 80 | 0), 60], 4);
+      }
+    }
+    // swarms in flight: a buzzing cluster with a faint trail
+    if (S.swarms) for (const w of S.swarms) {
+      if (!onScreen(w.x, w.y, 30)) continue;
+      const [sx, sy] = R.w2s(w.x, w.y), [tx, ty] = R.w2s(w.tx, w.ty);
+      const mine = p && w.owner === p.id;
+      ctx.strokeStyle = mine ? 'rgba(255,210,31,0.35)' : 'rgba(255,68,51,0.35)'; ctx.setLineDash([2, 6]); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(tx, ty); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = mine ? '#ffd21f' : '#ff4433';
+      for (let k = 0; k < 9; k++) {
+        const a = timeNow * (3 + k % 3) + k * 0.7 + w.seed, rr = 3 + (k % 4) * 1.6;
+        ctx.fillRect(sx + Math.cos(a) * rr - 1, sy + Math.sin(a * 1.3) * rr - 1, 2, 2);
+      }
+    }
+  }
+
   function drawStructs() {
     const S = G.S;
     const p = G.player();
@@ -9730,7 +10197,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       const n = S.nations[s.owner];
       const size = Math.round(base * (s.type === 'city' ? 1.05 : 0.92));
       const [sx, sy] = R.w2s(s.x + 0.5, s.y + 0.5);
-      const glyph = { city: 'city', port: 'port', factory: 'factory', hub: 'hub', enrich: 'enrich', fort: 'fort', silo: 'silo', radar: 'radar', sam: 'sam', abm: 'abm', laser: 'laser', aegis: 'aegis' }[s.type];
+      const glyph = { city: 'city', port: 'port', factory: 'factory', hub: 'hub', enrich: 'enrich', fort: 'fort', silo: 'silo', radar: 'radar', sam: 'sam', abm: 'abm', laser: 'laser', aegis: 'aegis', mg: 'mg', drone: 'dronehub' }[s.type];
       const spr = MP.Icons.sprite(glyph, n.color, Math.max(12, Math.round(size * DPR)));
       ctx.globalAlpha = s.build > 0 ? 0.55 : (s.disabledUntil > S.t ? 0.4 + 0.3 * Math.sin(timeNow * 20) : 1);
       ctx.drawImage(spr, sx - size / 2, sy - size / 2, size, size);
@@ -10625,6 +11092,8 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
   };
   const BUILD_DESC = {
     city: 'Raises your troop cap by 25k per level. Convoys stop here.',
+    mg: 'Place it, then aim its cone of fire (it never turns). Enemies invading through the cone advance 15% slower, lose 25% more troops, and what they take stays fresh 2× longer; 30 s of continuous fire makes dug-in enemy ground fresh. Shoots down drone swarms. Upgrades (max 3): cone 20% longer and wider, +5% slow and losses each.',
+    drone: 'Drone divisions within ' + C.DRONE.zone + ' tiles get swarms refilled 50% faster, twice the drone bonus and 25% more reach (stacks). When the enemy front or enemy divisions come within ' + C.DRONE.trigger + ' tiles it launches a swarm that bursts over a ' + C.DRONE.aoe + '-tile area for 2 s: enemies there take 25% losses and are slowed, bleed and shaken for 10 s. Each level: +1 swarm, +5 tiles burst, +10 tiles range. Click it to set targets.',
     port: 'Coastal only. Sends trade ships to friendly ports and builds warships. Convoys stop here.',
     factory: 'Sends convoys to cities, ports and factories within ' + C.FACTORY_RANGE + ' tiles — income for both ends. Each level doubles convoys and gold.',
     hub: 'Links factories, cities and ports within ' + C.HUB_RANGE + ' tiles with white roads: convoys 25% faster and reach two stops.',
@@ -10635,7 +11104,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
   };
   function buildTip(type) {
     const p = G.player(); const c = p ? G.structCost(p, type) : { credits: C.BUILD[type].base, u: C.BUILD[type].u };
-    const up = p && type === 'fort' && G.has(p, 'fortFlat') ? G.structCost(p, type, true) : null;
+    const up = p && (type === 'fort' || type === 'mg') && G.has(p, 'fortFlat') ? G.structCost(p, type, true) : null;
     return `<b>${C.BUILD[type].name}</b> <span class="dim">[${C.BUILD[type].key}]</span><br>${BUILD_DESC[type] || defDesc(type)}<br><span class="y">${U.fmtK(c.credits)} credits${c.u ? ' · ' + c.u + ' U' : ''}</span> <span class="dim">· place on your own to upgrade${up ? ' (always ' + U.fmtK(up.credits) + ')' : ''}</span>`;
   }
   function defDesc(type) {
@@ -10794,6 +11263,24 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     if (S.phase === 'spawn') { MP.Game.playerSpawn(H.t, e.shiftKey); return; }
     if (!p.alive) return;
     const mode = HUD.mode;
+    if (mode && mode.kind === 'build' && mode.type === 'mg') {
+      // MG placement: first click picks the spot, then the mouse aims the cone of fire; the second click fixes it
+      if (mode.aimTile == null) {
+        const chk = MP.Eco.checkPlace(p, 'mg', H.t);
+        if (chk.ok && chk.upgrade) { const s = MP.Eco.place(p, 'mg', H.t); if (s && !e.shiftKey) HUD.clearMode(); return; }
+        if (!chk.ok) { MP.SFX.play('error'); HUD.toast(chk.reason, 'bad'); return; }
+        if (!MP.Eco.canAfford(p, 'mg')) { MP.SFX.play('error'); HUD.toast('Not enough credits', 'bad'); return; }
+        mode.aimTile = chk.tile; MP.SFX.play('click');
+        HUD.banner(`<img class="ico" src="${MP.Icons.url('mg', '#ffd21f', 32)}"> Move the mouse to aim the cone of fire, then click to fix it — it can never turn afterwards · Esc cancels`);
+        return;
+      }
+      const tx = mode.aimTile % World.W + 0.5, ty = ((mode.aimTile / World.W) | 0) + 0.5;
+      const aim = Math.atan2(H.wy - ty, H.wx - tx);
+      const s = MP.Eco.place(p, 'mg', mode.aimTile, false, { aim });
+      mode.aimTile = null;
+      if (s && !e.shiftKey) HUD.clearMode(); else HUD.banner(`<img class="ico" src="${MP.Icons.url('mg', '#ffd21f', 32)}"> Place MG Placement`);
+      return;
+    }
     if (mode && mode.kind === 'build') {
       const s = MP.Eco.place(p, mode.type, H.t);
       if (s && !e.shiftKey) HUD.clearMode();
@@ -10823,6 +11310,8 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
         MP.SFX.play('click'); HUD.syncDivSel(); return;
       }
       const sel = HUD.selectedDivs();
+      const hs0 = MP.Render.hoverStruct;
+      if (!sel.length && hs0 && hs0.owner === p.id && hs0.type === 'drone') { HUD.openDronePanel(hs0); return; }
       if (sel.length) {
         const foe = HUD.foeDivAt(p, H.sx, H.sy);
         let r;
@@ -10913,7 +11402,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     MP.SFX.play('open');
     HUD.syncSlots();
   };
-  HUD.clearMode = function () { HUD.mode = null; HUD.banner(null); HUD.syncSlots(); MP.SFX.play('close'); HUD.renderDivs && HUD.renderDivs(true); };
+  HUD.clearMode = function () { if (HUD.mode) HUD.mode.aimTile = null; HUD.mode = null; HUD.banner(null); HUD.syncSlots(); MP.SFX.play('close'); HUD.renderDivs && HUD.renderDivs(true); };
   HUD.banner = function (html, kind) {
     const b = els['h-banner'];
     if (!html) { b.style.display = 'none'; return; }
@@ -11087,6 +11576,34 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       <div class="ni-list"><span>At war with</span>${wars.length ? wars.slice(0, 8).map((a) => U.esc(a.name)).join(', ') : '<i class="dim">nobody</i>'}</div>`);
   };
 
+  // ---------------- drone hub panel ----------------
+  HUD.openDronePanel = function (s) {
+    const S = G.S, E = MP.Emp;
+    HUD.modal('<div id="dh-body"></div>', (box, close) => {
+      const body = box.querySelector('#dh-body');
+      const render = () => {
+        if (!S.structs.includes(s)) { close(); return; }
+        const slots = E.hubSwarms(s), cds = s.cds || [], ready = Array.from({ length: slots }, (_, i) => (cds[i] || 0) <= S.t).filter(Boolean).length;
+        const P = [['front', 'FRONTLINE', 'Burst over the enemy front nearest the hub'], ['divisions', 'DIVISIONS', 'Hunt enemy divisions'], ['buildings', 'BUILDINGS', 'Hit enemy forts, MG placements, drone hubs, defences and silos']];
+        body.innerHTML = `<div class="mh"><span class="tag">DRONE HUB · LEVEL ${s.level}</span><h2>SWARM CONTROL</h2>
+          <p class="dim">${ready}/${slots} swarm${slots > 1 ? 's' : ''} ready · burst ${Math.round(E.hubAoe(s))} tiles · launches when the enemy is within ${E.hubTrigger(s)} tiles · reach ${E.hubReach(s)} · supports drone divisions within ${E.hubZone(s)} tiles</p></div>
+          <h4>TARGET PRIORITY</h4><div class="row-btns">${P.map(([id, l, t]) => `<button class="btn ${s.prio === id || (!s.prio && id === 'front') ? 'on' : ''}" data-prio="${id}" title="${t}">${l}</button>`).join('')}</div>
+          <h4>SWARMS</h4><div class="row-btns"><button class="btn ${s.mode !== 'stack' ? 'on' : ''}" data-mode="spread" title="Each swarm takes a different target">SPREAD</button><button class="btn ${s.mode === 'stack' ? 'on' : ''}" data-mode="stack" title="Up to 3 swarms hit the same target together">STACK (MAX 3)</button></div>
+          <p class="dim small">Swarms fly slowly and can be shot down by enemy MG placements on the way. Build on the hub again to upgrade it.</p>`;
+      };
+      render();
+      const iv = setInterval(render, 1000);
+      box.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-prio],[data-mode]'); if (!b) return;
+        if (b.dataset.prio) s.prio = b.dataset.prio;
+        if (b.dataset.mode) s.mode = b.dataset.mode;
+        MP.SFX.play('toggle'); render();
+      });
+      const obs = new MutationObserver(() => { if (!document.body.contains(box)) { clearInterval(iv); obs.disconnect(); } });
+      obs.observe(document.getElementById('modal-root'), { childList: true });
+    });
+  };
+
   // ---------------- divisions: R armour · F infantry · T whole army · selection orders · X execute ----------------
   HUD.divSel = new Set();
   HUD.selectedDivs = function () { const p = G.player(); return p && p.divs ? p.divs.filter((d) => HUD.divSel.has(d.id)) : []; };
@@ -11218,7 +11735,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       <div class="dv-btns">
         <button class="btn sm" data-fa="train" ${untrained && p.credits >= tc ? '' : 'disabled'} title="Fully trained divisions count double. Only divisions that are not trained yet can be trained.">TRAIN ALL · ${untrained ? U.fmtK(tc) : training ? training + ' TRAINING' : 'DONE'}</button>
         <button class="btn sm" data-fa="upgrade" ${!maxed && p.credits >= uc ? '' : 'disabled'} title="Every division gets bigger and stronger">${maxed ? 'MAX LEVEL' : 'UPGRADE · ' + U.fmtK(uc)}</button>
-        <button class="btn sm" data-fa="raise" ${p.credits >= rc ? '' : 'disabled'} title="Raise one more division">+1 DIVISION · ${U.fmtK(rc)}</button>
+        <button class="btn sm" data-fa="raise" ${p.credits >= rc && !G.has(p, 'noRaise') ? '' : 'disabled'} title="${G.has(p, 'noRaise') ? 'Nuclear-First, Men-Second cannot raise new divisions' : 'Raise one more division'}">${G.has(p, 'noRaise') ? 'NO NEW DIVISIONS' : '+1 DIVISION · ' + U.fmtK(rc)}</button>
       </div>
       <div class="dv-plan"><span class="lbl">ATTACK PLAN</span>${[['spearhead', 'SPEARHEAD', 'Attacks drive hard at your objectives'], ['broad', 'BROAD', 'Even pressure along the whole line, 8% cheaper'], ['encircle', 'ENCIRCLE', 'Two prongs behind both ends of the front close a pocket'], ['hold', 'HOLD', 'Divisions dig in where they stand (+15% defence) and do not advance']].map(([id, l, t]) => `<button class="btn sm ${p.divStance === id ? 'on' : ''}" data-st="${id}" title="${t}">${l}</button>`).join('')}</div>
       <button class="btn sm dv-exec ${objs || p.divPlan ? 'primary' : ''}" data-fa="exec" ${p.divStance === 'hold' ? 'disabled' : ''} title="Launch one attack per enemy in your plan with your attack % — it then follows your objectives without more clicks">⚔ EXECUTE PLAN · X${objs ? ' · ' + objs + ' OBJECTIVE' + (objs > 1 ? 'S' : '') : ''}</button>
@@ -11540,12 +12057,14 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       const mine = S.attacks.filter((a) => a.from === p.id && !a.done);
       let attHtml = mine.map((a) => {
         const tn = a.to ? S.nations[a.to] : null;
-        return `<div class="atr"><span class="nm">${tn ? MP.Flags.img(tn.flag, 'flag xs') + ' ' + U.esc(tn.name) : '<img class="ico" src="' + MP.Icons.url('flag', '#8d8670', 32) + '"> UNCLAIMED LAND'}</span><span class="tr">${U.fmtK(a.troops)}</span><button class="btn sm" data-recall="${a.id}">RECALL</button></div>`;
+        const odds = a.to && a.ratio ? `<i class="odds ${a.out ? 'up' : 'dn'}" title="${a.out ? 'You outnumber this front (troop-loss buffs counted): your attack costs less' : 'They outnumber you once troop-loss buffs are counted: your attack costs more'}">${a.out ? '▲' : '▼'}${a.ratio.toFixed(1)}</i>` : '';
+        return `<div class="atr"><span class="nm">${tn ? MP.Flags.img(tn.flag, 'flag xs') + ' ' + U.esc(tn.name) : '<img class="ico" src="' + MP.Icons.url('flag', '#8d8670', 32) + '"> UNCLAIMED LAND'}</span><span class="tr">${U.fmtK(a.troops)} ${odds}</span><button class="btn sm" data-recall="${a.id}">RECALL</button></div>`;
       }).join('') + S.ships.filter((s) => s.owner === p.id && s.kind === 'transport').map((s) => `<div class="atr"><span class="nm">⛴ TRANSPORT → ${s.target ? U.esc(S.nations[s.target].name) : 'COAST'}</span><span class="tr">${U.fmtK(s.troops)}</span><span></span></div>`).join('');
       const incoming = S.attacks.filter((a) => a.to === p.id && !a.done);
       attHtml += incoming.map((a) => {
         const an = S.nations[a.from];
-        return `<div class="atr in"><span class="nm">▼ ${MP.Flags.img(an.flag, 'flag xs')} ${U.esc(an.name)}</span><span class="tr">${U.fmtK(a.troops)}${a.def > 0 ? ' <i class="def">⛨' + U.fmtK(a.def) + '</i>' : ''}</span><button class="btn sm defend" data-defend="${a.id}" title="Commit ${Math.round(HUD.ratio * 100)}% of your troops to hold this front">DEFEND</button></div>`;
+        const odds = a.ratio ? `<i class="odds ${a.out ? 'dn' : 'up'}" title="${a.out ? 'They outnumber you on this front (troop-loss buffs counted)' : 'You outnumber them on this front once troop-loss buffs are counted — they pay more'}">${a.out ? '▼' : '▲'}${(1 / a.ratio).toFixed(1)}</i>` : '';
+        return `<div class="atr in"><span class="nm">▼ ${MP.Flags.img(an.flag, 'flag xs')} ${U.esc(an.name)}</span><span class="tr">${U.fmtK(a.troops)}${a.def > 0 ? ' <i class="def">⛨' + U.fmtK(a.def) + '</i>' : ''} ${odds}</span><button class="btn sm defend" data-defend="${a.id}" title="Commit ${Math.round(HUD.ratio * 100)}% of your troops to hold this front">DEFEND</button></div>`;
       }).join('');
       setH(els['h-att-rows'], attHtml);
       setT(els['h-att-count'], mine.length + ' OUT' + (incoming.length ? ' · ' + incoming.length + ' IN' : ''));
@@ -11582,9 +12101,10 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     setT(els['h-income'], '+' + U.fmtK(p.incomeAvg) + '/s');
     setT(els['h-tiles'], U.fmtInt(p.tiles));
     setT(els['h-uranium'], U.fmtInt(p.uranium));
-    els['h-uranium'].classList.toggle('capped', !!p.uCapped && p.uranium >= C.URANIUM_CAP_NO_DEPOSIT - 0.5);
-    els['h-ubar'].style.width = (p.uCapped ? U.clamp(100 * p.uranium / C.URANIUM_CAP_NO_DEPOSIT, 0, 100) : 100) + '%';
-    els['h-ubar'].parentElement.title = p.uCapped ? 'No enrichment plant: uranium capped at 200' : `+${(p.uRate || 0).toFixed(1)} U/s`;
+    const uCap = C.URANIUM_CAP_NO_DEPOSIT * G.mod(p, 'uCap');
+    els['h-uranium'].classList.toggle('capped', !!p.uCapped && p.uranium >= uCap - 0.5);
+    els['h-ubar'].style.width = (p.uCapped ? U.clamp(100 * p.uranium / uCap, 0, 100) : 100) + '%';
+    els['h-ubar'].parentElement.title = p.uCapped ? `No enrichment plant: uranium capped at ${Math.round(uCap)}` : `+${(p.uRate || 0).toFixed(1)} U/s`;
     HUD.syncSlots();
     HUD.renderFront();
     // capital in ruins: rebuild before the deadline or the government surrenders
@@ -11627,7 +12147,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
         <div><span>Ships sunk</span><b>${st.sunk}</b></div><div><span>Prizes seized</span><b>${st.prizes}</b></div>
         <div><span>Alliances</span><b>${st.alliances}</b></div><div><span>Clock at end</span><b>${U.fmtTime(S.clock)}</b></div>
       </div>
-      ${result ? `<div class="end-xp"><span>+${result.xp} XP · +${result.scrap} SCRAP</span><div class="bar"><i style="width:${result.levelPct}%"></i></div><span>LEVEL ${result.level}${result.leveled ? ' · LEVEL UP' : ''}</span>${result.newEnding ? '<div class="newend">NEW ENDING DISCOVERED</div>' : ''}${result.commends.length ? '<div class="newend">COMMENDATION: ' + result.commends.map(U.esc).join(', ') + '</div>' : ''}</div>` : ''}
+      ${result ? `<div class="end-xp"><span>+${result.xp} XP · +${result.scrap} SCRAP</span><div class="bar"><i style="width:${result.levelPct}%"></i></div><span>LEVEL ${result.level}${result.winLevel ? ' · VICTORY LEVEL-UP' : result.leveled ? ' · LEVEL UP' : ''}</span>${result.newEnding ? '<div class="newend">NEW ENDING DISCOVERED</div>' : ''}${result.commends.length ? '<div class="newend">COMMENDATION: ' + result.commends.map(U.esc).join(', ') + '</div>' : ''}</div>` : ''}
       <div class="row-btns"><button class="btn primary" data-menu>MAIN MENU</button>${kind === 'eliminated' ? '<button class="btn" data-watch>KEEP WATCHING</button>' : ''}<button class="btn" data-again>PLAY AGAIN</button></div></div>`;
     const m = HUD.modal(html, (box, close) => {
       const cv = box.querySelector('.end-portrait');
@@ -11858,9 +12378,10 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     const p = MP.G.player();
     const alive = !!(p && p.alive && kind !== 'resign' && kind !== 'winter');
     st.finalPct = p ? 100 * p.tiles / S.landTotal : 0;
-    let xp = 60 + Math.round(st.peakPct * 18) + st.eliminated * 40 + st.capitals * 25 + st.intercepted * 10 + (alive ? 120 : 0) + (win ? 400 : 0);
-    let scrap = 20 + (win ? 60 : 0) + st.eliminated * 5;
-    if (watch) { xp = 30; scrap = 5; }
+    // rewards are doubled (XP and scrap, including missions)
+    let xp = 2 * (60 + Math.round(st.peakPct * 18) + st.eliminated * 40 + st.capitals * 25 + st.intercepted * 10 + (alive ? 120 : 0) + (win ? 400 : 0));
+    let scrap = 2 * (20 + (win ? 60 : 0) + st.eliminated * 5);
+    if (watch) { xp = 60; scrap = 10; }
     // missions
     const done = [];
     if (!watch) {
@@ -11869,7 +12390,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
         const def = DAILY_POOL.find((d) => d.id === m.id);
         const v = def.stat(st, S, alive);
         m.progress = def.single ? Math.max(m.progress, v >= m.n ? m.n : 0) : Math.min(m.n, m.progress + v);
-        if (m.progress >= m.n) { m.done = true; scrap += m.reward; done.push(def.text(m.n)); }
+        if (m.progress >= m.n) { m.done = true; scrap += m.reward * 2; done.push(def.text(m.n)); }
       }
       for (const m of P.missions.weekly) {
         if (m.done) continue;
@@ -11877,7 +12398,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
         if (m.id === 'w_play') m.progress++;
         if (m.id === 'w_end') m.progress += st.eliminated;
         if (m.id === 'w_survive' && alive) m.progress++;
-        if (m.progress >= def.target) { m.progress = def.target; m.done = true; scrap += def.reward; done.push(def.text); }
+        if (m.progress >= def.target) { m.progress = def.target; m.done = true; scrap += def.reward * 2; done.push(def.text); }
       }
     }
     // stats
@@ -11916,12 +12437,14 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       award('winter', kind === 'winter');
     } else award('observer', true);
     // level
+    // a win is an instant level-up that keeps the XP you already had inside the level; then the match XP is added
+    let leveled = false, winLevel = false;
+    if (win && !watch) { P.level++; leveled = true; winLevel = true; }
     P.xp += xp; P.scrap += scrap;
-    let leveled = false;
     while (P.xp >= xpNeed(P.level)) { P.xp -= xpNeed(P.level); P.level++; leveled = true; }
     Menu.lastResult = { kind, win };
     Menu.save();
-    const res = { xp, scrap, level: P.level, levelPct: 100 * P.xp / xpNeed(P.level), leveled, missions: done, newEnding, commends };
+    const res = { xp, scrap, level: P.level, levelPct: 100 * P.xp / xpNeed(P.level), leveled, winLevel, missions: done, newEnding, commends };
     S.recordResult = res;
     return res;
   };
@@ -12511,10 +13034,12 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       <h4>DEFENCES</h4><p>Each defence level adds one more interception shot — nothing else. Each type covers specific warheads: <b>SAM</b> ${Object.entries(def('sam').vs).map(([k, v]) => k + ' ' + Math.round(v * 100) + '%').join(', ')} · <b>ABM</b> ${Object.entries(def('abm').vs).map(([k, v]) => k + ' ' + Math.round(v * 100) + '%').join(', ')} · <b>Laser</b> ${Object.entries(def('laser').vs).map(([k, v]) => k + ' ' + Math.round(v * 100) + '%').join(', ')} · <b>Aegis Net</b> ${Object.entries(def('aegis').vs).map(([k, v]) => k + ' ' + Math.round(v * 100) + '%').join(', ')}. <b>Radar</b> sees launches early; the earlier the warning, the better every interception roll (×${C.WARN.minF} with no warning up to ×${C.WARN.maxF}).</p>
       <h4>DIPLOMACY</h4><p>Alliances share no friendly fire; up to ${C.ALLIANCE_MAX} allies — or bring a party of ${C.PARTY_MAX} bots and forfeit alliances. Bots judge your offers by your position: strength, borders, shared enemies, betrayals. Truces last 3:00. Betrayal is rare but real. Embargoes stop convoys and trade ships.</p>
       <h4>NEW IN MIDNIGHT PROTOCOL</h4><p><b>Doctrines & field directives</b> · <b>Supply lines</b> · <b>Global Council</b> votes every ${C.COUNCIL_INTERVAL / 60} minutes · <b>EMP strikes</b> · <b>Weather fronts</b> · <b>Pause, 1–4× speed and save/resume</b>.</p>
+      <h4>MG PLACEMENTS (9) & DRONE HUBS (0)</h4><p><b>MG placement</b> — click a spot, then move the mouse to aim its cone of fire and click again; it never turns afterwards. Enemies invading through the cone advance 15% slower, lose 25% more troops, and whatever they take stays fresh 2× longer; after 30 s of continuous fire, dug-in enemy ground in the cone turns fresh. MGs also shoot down drone swarms. Upgrades (max level 3) make the cone 20% longer and wider and add 5% to both effects. Cost 1,000, +1,000 for every MG placed or upgraded. <b>Drone hub</b> — drone divisions within its zone (100 tiles, +10 per level) refill 50% faster, get twice the drone bonus and reach 25% further (stacks). When the enemy front or enemy divisions come within 50 tiles it launches swarms (30 s cooldown each) that fly slowly to the target and burst for 2 s over 10 tiles (+5 per level, max 50): enemy divisions there lose 25% of their strength, and for 10 s enemies there are slowed by 25% and lose 25% more troops. Each level adds a swarm (up to 3 can stack on one target). Click your hub to choose its targets.</p>
+      <h4>OUTNUMBERING</h4><p>Troop-loss buffs decide who really outnumbers whom. If you attack with 11.5k into a nation whose ground makes you lose 25% more, you fight like 9.2k — and their 10k outnumbers you. The side that outnumbers this way pays less per tile (−8%); the side that doesn't pays more (+8%). Blitzkrieg swings harder: 25% fewer losses when it outnumbers, 50% more when it doesn't. Each attack row shows ▲ (you outnumber) or ▼ with the effective ratio.</p>
       <h4>CAPITAL STRIKES</h4><p>A missile on a capital shakes the nation's <b>morale</b> (slower recruiting, costlier attacks, softer land). Half the time the government <b>surrenders on the spot</b> and the attacker takes everything. Otherwise the capital lies in ruins — it is not moved — and must be <b>rebuilt within 3:00</b> (the REBUILD button at the top) or the nation surrenders to whoever hit it.</p>
       <h4>DIVISIONS</h4><p>Divisions are buffs on the land where they stand. Hover your front line and press <b>R</b> to send an armoured division there, or <b>F</b> for an infantry division — they move up and make attacks through that spot cheaper and faster, and defence there tougher. Press R or F again on the same spot to <b>stack</b> (up to 3). <b>T</b> sends the whole army along the front with the nation under the cursor; T again stands down. Right-click a flag to send it back to reserve. The <b>DIVISIONS</b> panel (left) shows your armour and infantry, and has TRAIN ALL, UPGRADE and +1 DIVISION.</p>
       <h4>BATTLE PLANS</h4><p><b>Click a flag</b> to select it (shift-click adds more). With divisions selected a click is an order and never sends troops: click <b>enemy land</b> to give them an <b>objective</b>, click an <b>enemy division's flag</b> to <b>engage</b> it (they hunt it and fight it when in reach), or click your land to move them. Divisions always stand on your side of the line and move up as it advances. Pick an <b>attack plan</b> in the DIVISIONS panel — <b>SPEARHEAD</b> drives hard at your objectives, <b>BROAD</b> pushes evenly and 8% cheaper, <b>ENCIRCLE</b> sends two prongs behind both ends of the front to close a pocket, <b>HOLD</b> digs in (+15% defence) — then press <b>X</b> (EXECUTE PLAN): one attack with your attack % goes in and follows the plan by itself.</p><p>Your army fights as divisions — infantry (with artillery or drones) and armour (tanks or motorised; a few hundred men that push like thousands, 30% faster, +20% in breakthroughs). They draw on your troop pool, need supply from factories and logistics hubs in range, and change the fight wherever they stand — the gaps between them are real. They stay hidden until you press <b>T</b>, attack or defend; when you are invaded they rush to the line. Press <b>T</b> on a neighbour to man that front: train (×2 once fully trained), upgrade, raise more, or move them by clicking a flag and then your land. A division right behind another stacks (max 3): the lead pushes 10% faster, digs in 33% faster, and the enemy pays 25% more and gains ground 25% slower against it. Divisions already on the line before an enemy attacks defend 15% better. More territory means more divisions; credits make them bigger. <b>RECALL</b> or T again stands them down — a manned front leaves your other borders bare.</p>
-      <h4>KEYS</h4><p>R send armour · F send infantry · T whole army to a front · X execute plan · click a flag = select · 1–8 build · K G Y U J defences (K radar) · Z N H I M O E weapons · L launch-all · Space pause · C find capital · WASD/arrows pan · wheel zoom · Esc cancel/settings · +/− attack ratio</p></div>`);
+      <h4>KEYS</h4><p>R send armour · F send infantry · T whole army to a front · X execute plan · click a flag = select · 1–8 build · 9 MG placement · 0 drone hub · K G Y U J defences (K radar) · Z N H I M O E weapons · L launch-all · Space pause · C find capital · WASD/arrows pan · wheel zoom · Esc cancel/settings · +/− attack ratio</p></div>`);
   };
 
   Menu.openSettings = function (inMatch) {

@@ -298,6 +298,7 @@
     T('ally', drawAllyLines);
     T('deposits', drawDeposits);
     T('structs', drawStructs);
+    T('emplacements', drawEmplacements);
     T('convoys', drawConvoys);
     T('ships', drawShips);
     T('capitals', drawCapitals);
@@ -340,6 +341,11 @@
         ctx.strokeStyle = `rgba(200,255,80,${0.25 * life})`; ctx.setLineDash([4, 6]); ctx.lineWidth = 1;
         ctx.beginPath(); ctx.arc(sx, sy, r, 0, 7); ctx.stroke(); ctx.setLineDash([]);
       }
+      // the nuclear symbol over the struck area, fading as the fallout does
+      const tz = Math.max(14, r * 1.3);
+      ctx.globalAlpha = U.clamp(life, 0, 1) * 0.42;
+      MP.Icons.drawGlyph(ctx, 'nuke', sx - tz / 2, sy - tz / 2, tz, '#d8ff50');
+      ctx.globalAlpha = 1;
     }
   }
 
@@ -409,7 +415,7 @@
     const mode = H && H.mode;
     if (mode && mode.kind === 'build' && R.hover.t >= 0) {
       const type = mode.type;
-      const rangeOf = { factory: C.FACTORY_RANGE, hub: C.HUB_RANGE, fort: p ? G.fortRange(p, 1) : C.FORT_RADIUS, radar: C.DEFENSE.radar.range * (p ? G.mod(p, 'radarRange') : 1),
+      const rangeOf = { factory: C.FACTORY_RANGE, hub: C.HUB_RANGE, fort: p ? G.fortRange(p, 1) : C.FORT_RADIUS, drone: C.DRONE.zone, radar: C.DEFENSE.radar.range * (p ? G.mod(p, 'radarRange') : 1),
         sam: C.DEFENSE.sam.range, abm: C.DEFENSE.abm.range, laser: C.DEFENSE.laser.range, aegis: C.DEFENSE.aegis.range }[type];
       if (rangeOf) circle(R.hover.x + 0.5, R.hover.y + 0.5, rangeOf, 'rgba(255,240,200,0.55)', 'rgba(255,240,200,0.04)');
       // highlight upgrade targets of this type
@@ -435,7 +441,8 @@
     // hovering one of our structures: show its range
     const hs = R.hoverStruct;
     if (hs && !mode) {
-      const rr = hs.type === 'fort' ? G.fortRange(S.nations[hs.owner], hs.level) : hs.type === 'factory' ? C.FACTORY_RANGE : hs.type === 'hub' ? C.HUB_RANGE :
+      if (hs.type === 'drone' && MP.Emp) { circle(hs.x + 0.5, hs.y + 0.5, MP.Emp.hubTrigger(hs), 'rgba(255,120,60,0.6)', 'rgba(255,120,60,0.04)', [4, 4]); circle(hs.x + 0.5, hs.y + 0.5, MP.Emp.hubReach(hs), 'rgba(255,240,200,0.25)', null, [2, 6]); }
+      const rr = hs.type === 'fort' ? G.fortRange(S.nations[hs.owner], hs.level) : hs.type === 'drone' && MP.Emp ? MP.Emp.hubZone(hs) : hs.type === 'factory' ? C.FACTORY_RANGE : hs.type === 'hub' ? C.HUB_RANGE :
         C.DEFENSE[hs.type] ? (C.DEFENSE[hs.type].range * (hs.type === 'radar' ? (1 + 0.25 * (hs.level - 1)) * G.mod(S.nations[hs.owner], 'radarRange') : 1)) : 0;
       if (rr) circle(hs.x, hs.y, rr, 'rgba(255,240,200,0.5)', 'rgba(255,240,200,0.03)');
     }
@@ -490,6 +497,77 @@
     }
   }
 
+  // MG cones of fire (own MGs faintly, hovered or firing ones clearly) and tracers; drone swarms, bursts and zones
+  function coneFill(cx, cy, R, aim, half, fill, stroke) {
+    const [sx, sy] = R2s(cx, cy);
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.arc(sx, sy, R * cam.z, aim - half, aim + half); ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.2; ctx.stroke(); }
+  }
+  const R2s = (x, y) => R.w2s(x, y);
+  function drawEmplacements() {
+    const S = G.S, p = G.player(), E = MP.Emp;
+    if (!E) return;
+    const H = MP.HUD;
+    // placing an MG: preview the cone toward the mouse
+    if (H && H.mode && H.mode.kind === 'build' && H.mode.type === 'mg' && H.mode.aimTile != null && p) {
+      const tx = H.mode.aimTile % World.W + 0.5, ty = ((H.mode.aimTile / World.W) | 0) + 0.5;
+      const aim = Math.atan2(R.hover.wy - ty, R.hover.wx - tx), fake = { x: tx - 0.5, y: ty - 0.5, level: 1, owner: p.id };
+      coneFill(tx, ty, E.mgRange(fake), aim, E.mgHalf(fake), 'rgba(255,210,31,0.16)', 'rgba(255,210,31,0.85)');
+    }
+    for (const s of S.structs) {
+      if (s.type !== 'mg' || s.build > 0 || s.aim == null) continue;
+      const R0 = E.mgRange(s);
+      if (!onScreen(s.x, s.y, R0 * cam.z + 10)) continue;
+      const mine = p && s.owner === p.id, firing = s.fireUntil > S.t, hovered = R.hoverStruct === s;
+      if (!(mine && cam.z > 1.2) && !firing && !hovered) continue;
+      const col = S.nations[s.owner].color;
+      coneFill(s.x + 0.5, s.y + 0.5, R0, s.aim, E.mgHalf(s), firing ? 'rgba(255,90,40,0.12)' : `rgba(${col[0]},${col[1]},${col[2]},${hovered ? 0.14 : 0.06})`, hovered || firing ? 'rgba(255,240,200,0.55)' : null);
+      if (firing && s.fireAt) {
+        const [sx, sy] = R.w2s(s.x + 0.5, s.y + 0.5);
+        for (let k = 0; k < 3; k++) {
+          const jx = s.fireAt[0] + (Math.sin(timeNow * 37 + k * 2.1 + s.id) * 2.5), jy = s.fireAt[1] + (Math.cos(timeNow * 29 + k * 1.7 + s.id) * 2.5);
+          const [ex, ey] = R.w2s(jx, jy);
+          const f = (timeNow * 9 + k / 3) % 1;
+          const ax = sx + (ex - sx) * f, ay = sy + (ey - sy) * f, bx = sx + (ex - sx) * Math.min(1, f + 0.12), by = sy + (ey - sy) * Math.min(1, f + 0.12);
+          ctx.strokeStyle = 'rgba(255,230,120,0.95)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+        }
+        if ((timeNow * 14 | 0) % 2) { ctx.fillStyle = 'rgba(255,220,120,0.9)'; ctx.beginPath(); ctx.arc(sx + Math.cos(s.aim) * 6, sy + Math.sin(s.aim) * 6, 3, 0, 7); ctx.fill(); }
+      }
+    }
+    // degraded zones after a drone burst
+    if (S.droneZones) for (const z of S.droneZones) {
+      if (!onScreen(z.x, z.y, z.r * cam.z)) continue;
+      const [sx, sy] = R.w2s(z.x, z.y), life = U.clamp((z.until - S.t) / C.DRONE.debuff, 0, 1);
+      ctx.strokeStyle = `rgba(255,110,60,${0.45 * life})`; ctx.setLineDash([3, 5]); ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(sx, sy, z.r * cam.z, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = `rgba(255,110,60,${0.07 * life})`; ctx.fill();
+    }
+    // bursts: a string of explosions over 2 seconds
+    if (S.droneImpacts) for (const im of S.droneImpacts) {
+      if (!onScreen(im.x, im.y, im.r * cam.z)) continue;
+      im._next = im._next || 0;
+      if (timeNow >= im._next) {
+        im._next = timeNow + 0.09;
+        const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * im.r;
+        MP.FX.burst(im.x + Math.cos(a) * d, im.y + Math.sin(a) * d, [255, 150 + (Math.random() * 80 | 0), 60], 4);
+      }
+    }
+    // swarms in flight: a buzzing cluster with a faint trail
+    if (S.swarms) for (const w of S.swarms) {
+      if (!onScreen(w.x, w.y, 30)) continue;
+      const [sx, sy] = R.w2s(w.x, w.y), [tx, ty] = R.w2s(w.tx, w.ty);
+      const mine = p && w.owner === p.id;
+      ctx.strokeStyle = mine ? 'rgba(255,210,31,0.35)' : 'rgba(255,68,51,0.35)'; ctx.setLineDash([2, 6]); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(tx, ty); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = mine ? '#ffd21f' : '#ff4433';
+      for (let k = 0; k < 9; k++) {
+        const a = timeNow * (3 + k % 3) + k * 0.7 + w.seed, rr = 3 + (k % 4) * 1.6;
+        ctx.fillRect(sx + Math.cos(a) * rr - 1, sy + Math.sin(a * 1.3) * rr - 1, 2, 2);
+      }
+    }
+  }
+
   function drawStructs() {
     const S = G.S;
     const p = G.player();
@@ -504,7 +582,7 @@
       const n = S.nations[s.owner];
       const size = Math.round(base * (s.type === 'city' ? 1.05 : 0.92));
       const [sx, sy] = R.w2s(s.x + 0.5, s.y + 0.5);
-      const glyph = { city: 'city', port: 'port', factory: 'factory', hub: 'hub', enrich: 'enrich', fort: 'fort', silo: 'silo', radar: 'radar', sam: 'sam', abm: 'abm', laser: 'laser', aegis: 'aegis' }[s.type];
+      const glyph = { city: 'city', port: 'port', factory: 'factory', hub: 'hub', enrich: 'enrich', fort: 'fort', silo: 'silo', radar: 'radar', sam: 'sam', abm: 'abm', laser: 'laser', aegis: 'aegis', mg: 'mg', drone: 'dronehub' }[s.type];
       const spr = MP.Icons.sprite(glyph, n.color, Math.max(12, Math.round(size * DPR)));
       ctx.globalAlpha = s.build > 0 ? 0.55 : (s.disabledUntil > S.t ? 0.4 + 0.3 * Math.sin(timeNow * 20) : 1);
       ctx.drawImage(spr, sx - size / 2, sy - size / 2, size, size);

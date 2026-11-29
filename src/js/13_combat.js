@@ -203,6 +203,7 @@
   War.tileCost = function (at, t) {
     const S = G.S, a = S.nations[at.from], v = World.terr[t];
     const w = World.W, x = t % w, y = (t / w) | 0;
+    let fresh = 1;
     let cost = C.TERRAIN_COST[v & 3] * C.ELEV_COST[v >> 2];
     let slow = 1 / C.ELEV_SPEED[v >> 2];
     if (at.to) {
@@ -212,19 +213,23 @@
       cost *= G.mod(d, 'defendCost');
       const fi = fortInfo(at.to, x, y, at.from);
       if (fi.n) { const sp = G.mod(a, 'sappers'); cost *= fi.cm * sp * (fi.n > 1 ? 1.5 : 1); slow *= fi.sm * sp * (fi.n > 1 ? 1.3 : 1); }
+      slow *= G.mod(d, 'defendSlow');                                   // Honor-First: invaders advance 5% slower
+      // MG placement covering this ground: the invader is slowed, bleeds, and what it takes stays fresh longer
+      if (d.st.mg && d.st.mg.length && MP.Emp) {
+        const mg = MP.Emp.mgAt(at.to, x + 0.5, y + 0.5);
+        if (mg) { const e = MP.Emp.mgEffect(mg); cost *= e.loss; slow *= e.slow; fresh = e.fresh; mg.fireUntil = S.t + 1.2; mg.fireAt = [x + 0.5, y + 0.5]; }
+      }
       // Scorched Earth holdouts: encircled pockets, and everything left once the capital has fallen, cost ×5 to crush
       if (G.has(d, 'scorched') && (d.capitalFallen || (S.encircled && S.encircled[t] === d.id))) cost *= 5;
       if (S.encircled && S.encircled[t] === d.id && G.has(d, 'lastStand')) cost *= G.mod(d, 'lastStand'); // Last Stand
       // capital garrison: the ground around a capital is the hardest in the nation
-      if (d.capital >= 0 && !d.capRuin) { const gr = C.CAPITAL_GUARD_R + Math.sqrt(d.tiles) / 15, gx = x - d.capX, gy = y - d.capY; if (gx * gx + gy * gy <= gr * gr) { cost *= C.CAPITAL_GUARD_COST; slow *= C.CAPITAL_GUARD_SLOW; } }
+      if (d.capital >= 0 && !d.capRuin) { const gr = (C.CAPITAL_GUARD_R + Math.sqrt(d.tiles) / 15) * G.mod(d, 'capGuard'), gx = x - d.capX, gy = y - d.capY; if (gx * gx + gy * gy <= gr * gr) { cost *= C.CAPITAL_GUARD_COST; slow *= C.CAPITAL_GUARD_SLOW; } }
       // Homeland reclaiming its own soil: 25% cheaper, 3× faster
       if (G.has(a, 'homeland') && S.home[t] === at.from) { cost *= 0.75; slow /= 3; }
       // Scorched Earth: inside one of its lost forts' range it pays 75% less and moves 3× faster;
       // elsewhere, retaking burnt land it once held costs half
       if (G.has(a, 'scorched') && S.inverseForts.size && inInverseFort(at.from, x, y)) { cost *= 0.25; slow /= 3; }
       else if (G.has(a, 'scorched') && S.prevOwner[t] === at.from && G.isSoft(t)) cost *= 0.5;
-      // Blitzkrieg without numbers bleeds
-      if (G.has(a, 'blitzkrieg') && at.troops < at.def + (d.troops / Math.max(1, d.tiles)) * Math.min(at.front.length, 400) * 0.5) cost *= 1.5;
     }
     // concentrated forces near the clicked mark (or the plan's objectives): cheaper and faster there, thinner elsewhere
     if (at.stance === 'broad') cost *= 0.92;          // BROAD FRONT: even pressure along the whole line
@@ -234,7 +239,11 @@
       cost *= 1 - 0.22 * at.press * near + 0.12 * at.press * (1 - near);
       slow *= 1 - 0.35 * at.press * near;
     }
-    cost *= G.mod(a, 'attackCost');
+    cost *= G.mod(a, 'attackCost') * G.mod(a, 'lossMul');                 // Nuclear-First: 15% more losses attacking
+    // drone impact zones: an enemy attacking through one bleeds and slows; attacking into one finds defenders weakened
+    if (MP.Emp && S.droneZones && S.droneZones.length) { const z = MP.Emp.zoneMul(at, x + 0.5, y + 0.5); if (z) { cost *= z.cost; slow *= z.slow; } }
+    // who outnumbers whom (troop-loss buffs counted): momentum for the side that does
+    if (at.costMul) cost *= at.costMul;
     // morale: a shaken attacker pays more, a shaken defender gives way
     if (a.morale != null && a.morale < 1) cost *= 1 + 0.6 * (1 - a.morale);
     if (at.to) { const d = S.nations[at.to]; if (d.morale != null && d.morale < 1) cost *= 0.6 + 0.4 * d.morale; }
@@ -250,7 +259,43 @@
       const m = MP.Div.tileMods(at, x, y);
       cost *= m.cost; slow *= m.slow; digIn = m.digIn;
     }
-    return { cost, slow, digIn };
+    return { cost, slow, digIn, fresh };
+  };
+
+  // ---------------- outnumbering ----------------
+  // Troop-loss buffs decide who really outnumbers whom. If B attacks with 11.5k but loses 25% more on A's soil,
+  // B fights like 9.2k against A's 10k: A outnumbers. The side that outnumbers gains momentum (Blitzkrieg much more).
+  War.forces = function (at) {
+    const S = G.S, a = S.nations[at.from], d = at.to ? S.nations[at.to] : null;
+    if (!d) { at.costMul = 1; at.dLoss = 1; at.ratio = 0; return; }
+    // what the attacker loses more (or less) per tile, from the defender's buffs, its own, and the ground on this front
+    let la = G.mod(d, 'defendCost') * G.mod(a, 'attackCost') * G.mod(a, 'lossMul');
+    let local = 0, k = 0;
+    const f = at.front, step = Math.max(1, Math.floor(f.length / 10));
+    for (let i = 0; i < f.length && k < 12; i += step, k++) {
+      const x = f[i] % World.W + 0.5, y = ((f[i] / World.W) | 0) + 0.5;
+      let m = 1;
+      if (MP.Emp && d.st.mg && d.st.mg.length) { const mg = MP.Emp.mgAt(at.to, x, y); if (mg) m *= MP.Emp.mgEffect(mg).loss; }
+      if (MP.Emp && S.droneZones && S.droneZones.length) { const z = MP.Emp.zoneMul(at, x, y); if (z) m *= z.cost; }
+      local += m;
+    }
+    if (k) la *= local / k;
+    if (la > 1) la = 1 + (la - 1) * G.mod(a, 'feint');           // Feints: the enemy's buffs count for less
+    let ld = G.mod(d, 'lossMul');
+    const A = Math.max(1, at.troops);
+    const share = U.clamp(at.front.length / Math.max(1, d.border.size), 0.05, 1);
+    const D = Math.max(1, at.def + d.troops * share);
+    // Blitzkrieg loses 25% fewer when it outnumbers — which itself counts toward outnumbering
+    const blitzA = G.has(a, 'blitzkrieg'), blitzD = G.has(d, 'blitzkrieg');
+    const ea = A / (la * (blitzA ? 0.75 : 1)), ed = D / (ld * (blitzD ? 0.75 : 1));
+    const aOut = blitzA ? ea > D / ld : A / la > ed;              // each side gets its bonus only if it wins the count with it
+    at.ratio = (A / la) / (D / ld);
+    at.out = aOut;
+    let cm = aOut ? 0.92 * G.mod(a, 'outnumberBonus') : 1.08;
+    if (blitzA) cm = aOut ? 0.75 : 1.5;                          // Blitzkrieg: 25% fewer losses outnumbering, 50% more if not
+    at.costMul = cm;
+    const dOut = !aOut;
+    at.dLoss = (dOut ? 0.92 : 1.08) * ld * (blitzD && dOut && ed > A / la ? 0.75 / 0.92 : 1);
   };
 
   // squared distance to the nearest point of main effort (a click, or the battle plan's objectives / flanks)
@@ -269,6 +314,7 @@
       if (!a.alive) { at.done = true; continue; }
       if (at.to && (!S.nations[at.to].alive || !G.canAttack(at.from, at.to))) { War.finish(at, true); continue; }
       if (at.to && S.t >= at.defNext) War.aiDefend(at);
+      if (!(at.forceT > S.t)) { at.forceT = S.t + 1; War.forces(at); }
       if (at.press > 0 && !at.foci) at.press = Math.max(0.15, at.press - 0.01 * dt); // a battle plan keeps up the pressure by itself
       let speed = (C.ATTACK_SPEED_BASE + Math.sqrt(Math.max(0, at.troops)) * C.ATTACK_SPEED_SQRT) * G.mod(a, 'attackSpeed');
       if (!at.to) speed *= C.EXPAND_SPEED_MULT;
@@ -318,15 +364,15 @@
         at.troops -= tc.cost;
         at.budget -= tc.slow;
         at.idle = 0;
-        if (defCost) at.def = Math.max(0, at.def - defCost);
+        if (defCost) at.def = Math.max(0, at.def - defCost * (at.dLoss || 1));
         if (MP.Div) MP.Div.onCapture(at, t % World.W, (t / World.W) | 0, tc.cost);
         if (at.to) {
           const d = S.nations[at.to];
-          const loss = Math.min(d.troops, (d.troops / Math.max(1, d.tiles)) * C.DENSITY_LOSS);
+          const loss = Math.min(d.troops, (d.troops / Math.max(1, d.tiles)) * C.DENSITY_LOSS * (at.dLoss || 1));
           d.troops -= loss;
           d.lastHitBy = at.from; d.lastHitAt = S.t;
         }
-        G.setOwner(t, at.from, C.DUG_IN_SECONDS * (tc.digIn || 1));
+        G.setOwner(t, at.from, C.DUG_IN_SECONDS * (tc.digIn || 1) * (tc.fresh || 1));
         at.captured++;
         for (const u of neighbors(t)) War.pushFront(at, u);
         if (at.to && S.nations[at.to].tiles <= 0) { G.eliminate(at.to, at.from); War.finish(at, true); break; }

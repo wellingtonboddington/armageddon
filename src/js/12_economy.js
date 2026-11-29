@@ -22,6 +22,7 @@
       if (n.troops < n.cap) {
         g = 1000 * C.GROW_K * Math.pow(Math.max(0, T), C.GROW_P) * (1 - n.troops / n.cap) + C.GROW_FLOOR;
         g *= G.mod(n, 'growth') * (n.supplyGrowth == null ? 1 : n.supplyGrowth) * (1 - 0.5 * (n.falloutFrac || 0));
+        if (n.wars.size) g *= G.mod(n, 'warGrowth');                         // Reinforcements
         if (n.ai) g *= MP.CONFIG.DIFFICULTY[n.difficulty].eff;
         // the Void Armada is fed from orbit: it can be bled, but never into a death spiral
         if (n.morale != null && n.morale < 1) g *= 0.4 + 0.6 * n.morale;  // a shaken nation recruits slowly
@@ -33,16 +34,17 @@
       }
       n.growth = g;
       // income
-      const inc = (C.BASE_INCOME + C.INCOME_PER_TILE * n.tiles) * G.mod(n, 'income');
+      const inc = (C.BASE_INCOME + C.INCOME_PER_TILE * n.tiles) * G.mod(n, 'income') * (n.wars.size ? G.mod(n, 'warIncome') : 1);
       n.credits += inc * dt;
       n.incomeAcc += inc * dt;
       // uranium
       let uRate = C.URANIUM_BASE_RATE, hasPlant = false;
       for (const e of n.st.enrich) if (G.isActive(e)) { hasPlant = true; uRate += C.ENRICH_RATE * e.level; }
       uRate *= G.mod(n, 'uranium') * (quota ? 0.5 : 1);
-      if (hasPlant || n.uranium < C.URANIUM_CAP_NO_DEPOSIT) {
+      const uCap = C.URANIUM_CAP_NO_DEPOSIT * G.mod(n, 'uCap');               // War Stockpiles
+      if (hasPlant || n.uranium < uCap) {
         n.uranium += uRate * dt;
-        if (!hasPlant && n.uranium > C.URANIUM_CAP_NO_DEPOSIT) n.uranium = C.URANIUM_CAP_NO_DEPOSIT;
+        if (!hasPlant && n.uranium > uCap) n.uranium = uCap;
       }
       n.uCapped = !hasPlant;
       n.uRate = uRate;
@@ -101,7 +103,7 @@
     }
     if (up) {
       if (up.build > 0) return { ok: false, reason: 'Still under construction' };
-      if (up.level >= 9) return { ok: false, reason: 'Maximum level' };
+      if (up.level >= (b.maxLevel || 9)) return { ok: false, reason: 'Maximum level' };
       return { ok: true, tile: up.tile, upgrade: up };
     }
     if (!World.land[t] || S.owner[t] !== n.id) return { ok: false, reason: 'Must be your land' };
@@ -141,7 +143,7 @@
   };
 
   // perform placement (player or AI). returns struct/ship or null
-  Eco.place = function (n, type, t, quiet) {
+  Eco.place = function (n, type, t, quiet, extra) {
     const chk = Eco.checkPlace(n, type, t);
     if (!chk.ok) {
       if (n.isPlayer && !quiet) { MP.SFX.play('error'); MP.Game.toast(chk.reason, 'bad'); if (chk.needDeposit) MP.Game.notify('build.need_deposit', {}); else MP.Game.notify('build.bad_spot', { reason: chk.reason }); }
@@ -172,7 +174,7 @@
       s.build = time; s.buildMax = time;
       if (n.isPlayer) MP.SFX.play('upgrade');
     } else {
-      s = G.addStruct(n, type, chk.tile, { build: time, buildMax: time, depositTile: chk.deposit ? chk.deposit.tile : undefined });
+      s = G.addStruct(n, type, chk.tile, Object.assign({ build: time, buildMax: time, depositTile: chk.deposit ? chk.deposit.tile : undefined }, extra || {}));
       if (n.isPlayer) MP.SFX.play('build');
     }
     S.roadsDirty = true;

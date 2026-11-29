@@ -262,7 +262,7 @@
   Game.setupAliens = function (S, opts, rng) {
     const n = G.addNation({ name: 'VOID ARMADA', flag: C.ALIEN_FLAG, color: [125, 255, 90], isAlien: true, personality: 'hawk', difficulty: 'nightmare', doctrine: 'blitzkrieg' });
     // juggernaut: hyper-fast construction, 5× economy, orbital strikes from the first minute
-    Object.assign(n.mods, { income: 5, uranium: 5, growth: 2, cap: 2.5, buildSpeed: 0.1, attackSpeed: 1.15, orbitalCd: 0.35, nukeDamage: 0.7, alien: 1, intercept: 1.2, defendCost: 1.6 });
+    Object.assign(n.mods, { income: 5, uranium: 5, growth: 2, cap: 2.5, buildSpeed: 0.1, attackSpeed: 1.15, orbitalCd: 0.35, nukeDamage: 0.7, alien: 1, intercept: 1.2, defendCost: 1.3 });
     MP.AI.init(n);
     S.alienId = n.id;
     S.alienGrace = opts.map === 'preset' ? 30 : 300;
@@ -362,6 +362,7 @@
       G.resolveCapFalls();
       MP.Naval.tick(dt);
       MP.Weapons.tick(dt);
+      MP.Emp && MP.Emp.tick(dt);
       G.resolveCapFalls();
       MP.Diplo.tick(dt);
       MP.Weather.tick(dt);
@@ -411,11 +412,39 @@
     }
     S.spawnSchedule = [];
     for (const n of S.nations) if (n && !n.spawned) n.alive = false;
+    for (const n of S.nations) if (n && n.alive && G.has(n, 'spawnSilo')) Game.grantSilo(n);
     S.phase = 'play';
     S.playStart = S.t;
     Game.tut('tut.expand');
     setTimeout(() => G.S === S && Game.tut('tut.attack'), 15000);
     MP.SFX.play('phase');
+  };
+
+  // Nuclear-First, Men-Second starts with a silo next to the capital (it still waits for DEFCON 4 and research)
+  Game.grantSilo = function (n) {
+    const S = G.S, W = World.W;
+    if (n.st.silo.length) return;
+    for (let r = 3; r < 30; r += 2) for (let k = 0; k < 12; k++) {
+      const a = k / 12 * Math.PI * 2, t = Math.round(n.capX + Math.cos(a) * r) + Math.round(n.capY + Math.sin(a) * r) * W;
+      if (t < 0 || t >= World.N || S.owner[t] !== n.id) continue;
+      const chk = MP.Eco.checkPlace(n, 'silo', t);
+      if (chk.ok && !chk.upgrade) { G.addStruct(n, 'silo', chk.tile, { build: 0, buildMax: 0 }); if (n.isPlayer) Game.wire('ADVISOR', 'NUCLEAR-FIRST: A SILO STANDS READY BY THE CAPITAL', 'good'); return; }
+    }
+  };
+  // Partisan War: enemies holding a partisan nation's homeland bleed troops (checked every 10 s, sampled)
+  Game.tickPartisans = function () {
+    const S = G.S;
+    const parts = G.alive().filter((n) => G.has(n, 'partisan'));
+    if (!parts.length) return;
+    const counts = new Map(), STRIDE = 13;
+    for (let t = (S.t * 7) % STRIDE | 0; t < World.N; t += STRIDE) {
+      const h = S.home[t], o = S.owner[t];
+      if (!h || !o || h === o) continue;
+      const p = S.nations[h];
+      if (!p || !p.alive || !G.has(p, 'partisan') || !p.wars.has(o)) continue;
+      counts.set(o, (counts.get(o) || 0) + STRIDE);
+    }
+    for (const [o, c] of counts) { const e = S.nations[o]; if (e && e.alive) e.troops = Math.max(0, e.troops - c * 6); }
   };
 
   Game.elapsed = () => (G.S.phase === 'play' || G.S.phase === 'over') ? G.S.t - G.S.playStart : 0;
@@ -438,10 +467,13 @@
   Game.capitalStruck = function (v, byId, w) {
     const S = G.S, a = S.nations[byId];
     if (!v || !v.alive || v.isAlien || v.capital < 0 || S.phase !== 'play') return;
-    v.morale = Math.max(0, (v.morale == null ? 1 : v.morale) - CS.moraleHit * G.mod(v, 'moraleLoss') * (a ? G.mod(a, 'moraleShock') : 1));
+    v.morale = Math.max(G.has(v, 'moraleFloor') ? G.mod(v, 'moraleFloor') : 0, (v.morale == null ? 1 : v.morale) - CS.moraleHit * G.mod(v, 'moraleLoss') * (a ? G.mod(a, 'moraleShock') : 1));
     const missile = w !== 'Orbital';
-    if (missile && a && a.alive && !G.isAllied(a.id, v.id)) {
-      const chance = Math.min(0.95, CS.surrender * G.mod(v, 'surrender') * G.mod(a, 'shockAwe'));
+    if (missile && a && a.alive && !a.isAlien && !G.isAllied(a.id, v.id)) { // nobody surrenders to the Void Armada
+      // Honor-First never surrenders on the spot; Nuclear-First nukes add 30% against every doctrine
+      let chance = G.has(v, 'capResist') ? 0 : CS.surrender * G.mod(v, 'surrender') * G.mod(a, 'shockAwe');
+      if (C.WEAPON[w] && C.WEAPON[w].nuclear && G.has(a, 'nukeSurrender')) chance += G.mod(a, 'nukeSurrender');
+      chance = Math.min(0.95, chance);
       if (S.rng() < chance) { Game.surrender(v, a, 'strike'); return; }
     }
     const fresh = !v.capRuin;
@@ -466,7 +498,7 @@
   // the government signs everything over: land, buildings, half its treasury, a quarter of its army
   Game.surrender = function (v, a, why) {
     const S = G.S;
-    if (!v || !v.alive || !a || !a.alive || v === a) return false;
+    if (!v || !v.alive || !a || !a.alive || v === a || a.isAlien) return false;
     Game.wire('FLASH', `${v.name} SURRENDERS TO ${a.name}`, v.isPlayer ? 'bad' : a.isPlayer ? 'good' : 'flash');
     if (a.isPlayer) { Game.notify('capital.surrender_enemy', { text: `${v.name} has surrendered. Their land and everything on it is ours.`, priority: 3 }); MP.SFX.play('milestone'); S.stats.capitals++; }
     a.credits += v.credits * 0.5; a.uranium += v.uranium * 0.5; a.troops += v.troops * 0.25;
@@ -488,7 +520,7 @@
       if (!n || !n.alive || !n.spawned) continue;
       if (n.morale == null) n.morale = 1;
       if (!n.capRuin) { if (n.morale < 1) n.morale = Math.min(1, n.morale + CS.moraleRegen * G.mod(n, 'rally')); continue; }
-      n.morale = Math.max(0.15, n.morale - 0.0015);
+      n.morale = Math.max(G.has(n, 'moraleFloor') ? G.mod(n, 'moraleFloor') : 0.15, n.morale - 0.0015);
       const r = n.capRuin;
       if (n.capital < 0) { n.capRuin = null; continue; }          // taken by land: the normal rules apply
       if (r.rebuildUntil && S.t >= r.rebuildUntil && S.t <= r.deadline + 0.5) {
@@ -499,9 +531,9 @@
       }
       if (S.t >= r.deadline) {
         let to = S.nations[r.by];
-        if (!to || !to.alive || G.isAllied(to.id, n.id)) {
+        if (!to || !to.alive || to.isAlien || G.isAllied(to.id, n.id)) {
           to = null;
-          for (const o of n.wars) { const e = S.nations[o]; if (e && e.alive && !G.isAllied(e.id, n.id) && (!to || e.tiles > to.tiles)) to = e; }
+          for (const o of n.wars) { const e = S.nations[o]; if (e && e.alive && !e.isAlien && !G.isAllied(e.id, n.id) && (!to || e.tiles > to.tiles)) to = e; }
         }
         if (to) { Game.surrender(n, to, 'deadline'); continue; }
         n.capRuin = null; // nobody left to surrender to: the government survives
@@ -516,6 +548,8 @@
     const S = G.S;
     S._capT = (S._capT || 0) + dt;
     if (S._capT >= 1) { S._capT = 0; Game.tickCapitals(); }
+    S._partT = (S._partT || 0) + dt;
+    if (S._partT >= 10) { S._partT = 0; Game.tickPartisans(); }
     const el = Game.elapsed();
     // clock
     const frozen = S.council.effects.some((e) => e.id === 'testban');
@@ -739,7 +773,7 @@
       puppetId: S.puppetId || 0, ghostForts: Array.from(S.ghostForts.entries()), inverseForts: Array.from(S.inverseForts.entries()),
       alien: S.alienId ? { grace: S.alienGrace, site: S.alienSite, landed: !!S.alienLanded, revealed: !!S.alienRevealed } : null, presetMode: !!S.presetMode,
       structs: S.structs.map((s) => ({ id: s.id, type: s.type, owner: s.owner, tile: s.tile, level: s.level, build: s.build, buildMax: s.buildMax,
-        disabledUntil: s.disabledUntil - S.t, ammo: s.ammo, reload: s.reload, ready: s.ready, siloT: s.siloT, depositTile: s.depositTile })),
+        disabledUntil: s.disabledUntil - S.t, ammo: s.ammo, reload: s.reload, ready: s.ready, siloT: s.siloT, depositTile: s.depositTile, aim: s.aim, prio: s.prio, mode: s.mode })),
       attacks: S.attacks.filter((a) => !a.done).map((a) => ({ from: a.from, to: a.to, troops: a.troops })),
       ships: S.ships.filter((s) => s.kind !== 'trade').map((s) => ({ kind: s.kind, owner: s.owner, x: s.x, y: s.y, hp: s.hp, maxHp: s.maxHp, troops: s.troops,
         landing: s.landing, target: s.target, fuel: s.fuel, state: s.state === 'building' ? 'building' : 'patrol', build: s.build, buildMax: s.buildMax,
@@ -802,7 +836,7 @@
       n.country = nd.country || 0;
       n.capitalFallen = !!nd.capitalFallen; n.morale = nd.morale == null ? 1 : nd.morale;
       if (nd.capRuin) n.capRuin = { deadline: S.t + nd.capRuin.left, by: nd.capRuin.by, rebuildUntil: nd.capRuin.reb ? S.t + nd.capRuin.reb : 0 };
-      if (nd.isAlien) { n.isAlien = true; Object.assign(n.mods, { income: 5, uranium: 5, growth: 2, cap: 2.5, buildSpeed: 0.1, attackSpeed: 1.15, orbitalCd: 0.35, nukeDamage: 0.7, alien: 1, intercept: 1.2, defendCost: 1.6 }); S.alienId = n.id; }
+      if (nd.isAlien) { n.isAlien = true; Object.assign(n.mods, { income: 5, uranium: 5, growth: 2, cap: 2.5, buildSpeed: 0.1, attackSpeed: 1.15, orbitalCd: 0.35, nukeDamage: 0.7, alien: 1, intercept: 1.2, defendCost: 1.3 }); S.alienId = n.id; }
       if (!n.isPlayer) { MP.AI.init(n); n.ai.grudge = new Map(nd.grudge || []); }
     }
     G.initRelations();
@@ -823,7 +857,7 @@
       if (!n) continue;
       const s = G.addStruct(n, sd.type, sd.tile, { depositTile: sd.depositTile });
       n.levels[sd.type] += sd.level - 1;
-      Object.assign(s, { level: sd.level, build: sd.build, buildMax: sd.buildMax, disabledUntil: sd.disabledUntil + S.t, ammo: sd.ammo, reload: sd.reload, ready: sd.ready, siloT: sd.siloT });
+      Object.assign(s, { level: sd.level, build: sd.build, buildMax: sd.buildMax, disabledUntil: sd.disabledUntil + S.t, ammo: sd.ammo, reload: sd.reload, ready: sd.ready, siloT: sd.siloT, aim: sd.aim, prio: sd.prio, mode: sd.mode });
     }
     S.nextStructId = Math.max(S.nextStructId, d.nextStructId || 0);
     for (const a of d.attacks) { const n = S.nations[a.from]; if (n && n.alive) { n.troops += a.troops; MP.War.launch(a.from, a.to, a.troops); } }
