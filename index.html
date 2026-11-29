@@ -9885,11 +9885,26 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       const teams = new Set(al.map((n) => n.team));
       if (teams.size === 1) { Game.endMatch(p && al[0].team === p.team ? 'alliance' : 'eliminated'); return; }
     }
-    if (Game.matchLeft() <= 0) {
-      // the largest bloc holds the field when the hour runs out
+    // the clock is running out: say plainly who would win on time (the largest alliance bloc, not the largest nation)
+    const left = Game.matchLeft();
+    for (const mark of [180, 60]) {
+      if (left > mark || S.flags['timeWarn' + mark] || !p || !p.alive) continue;
+      S.flags['timeWarn' + mark] = true;
+      let best = null, bt = -1;
+      for (const n of al) { const b = Game.blocOf(n); const t = blocTiles(b); if (t > bt) { bt = t; best = b; } }
+      if (best && !best.has(p.id)) {
+        const names = Array.from(best).map((id) => S.nations[id].name);
+        const pct = U.fmtPct(100 * bt / S.landTotal), mine = U.fmtPct(100 * blocTiles(Game.blocOf(p)) / S.landTotal);
+        Game.wire('FLASH', `${U.fmtTime(left)} LEFT — ${names.join(' + ')} HOLD ${pct} TOGETHER, MORE THAN YOUR ${mine}`, 'bad');
+        Game.notify('time.bloc', { text: `${U.fmtTime(left)} left. When time runs out, the largest alliance wins — and ${names.join(', ')} hold ${pct} together, more than our ${mine}. Break their alliance, take their land, or find allies.`, priority: 3 });
+      }
+    }
+    if (left <= 0) {
+      // the largest bloc (a nation and its allies) holds the field when the hour runs out
       let best = null, bt = -1;
       for (const n of al) { const b = Game.blocOf(n); const t = blocTiles(b); if (t > bt) { bt = t; best = b; } }
       const win = p && p.alive && best && best.has(p.id);
+      S.endBloc = best ? { ids: Array.from(best), pct: 100 * bt / S.landTotal, mine: p && p.alive ? 100 * blocTiles(Game.blocOf(p)) / S.landTotal : 0 } : null;
       Game.endMatch(win ? 'timeout_win' : (p && p.alive ? 'timeout_loss' : 'eliminated')); return;
     }
     // autosave
@@ -9908,7 +9923,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
   Game.ENDINGS = {
     domination: { title: 'DOMINATION', win: true, line: 'end.victory', desc: 'You held the world. Nobody had the uranium to argue.' },
     last: { title: 'LAST STANDING', win: true, line: 'end.victory', desc: 'Every other flag came down. Yours is the only one left on the wire.' },
-    timeout_win: { title: 'TIMEKEEPER', win: true, line: 'end.timeout_win', desc: 'When the hour ran out, you were the largest nation on Earth.' },
+    timeout_win: { title: 'TIMEKEEPER', win: true, line: 'end.timeout_win', desc: 'When the hour ran out, you and your allies held more of the world than any other alliance.' },
     alliance: { title: 'COALITION', win: true, line: 'end.alliance_win', desc: 'Every surviving nation answers to your alliance.' },
     council: { title: 'MIDNIGHT ACCORD', win: null, line: 'end.council', desc: 'The Council ended the war on paper. The largest nation signs first.' },
     winter: { title: 'TOTAL NUCLEAR WINTER', win: false, line: 'end.winter', desc: 'Thirty years of ash, and no flag left on the Moon. There is no winner.' },
@@ -9916,7 +9931,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     lunar_loss: { title: 'MOONFALL', win: false, line: 'end.defeat', desc: 'Earth froze, and another flag rules the Moon.' },
     eliminated: { title: 'FALLEN', win: false, line: 'end.defeat', desc: 'Your nation has been erased from the map.' },
     overrun: { title: 'OUTPACED', win: false, line: 'end.defeat', desc: 'Another power — and its allies — claimed the world first.' },
-    timeout_loss: { title: 'OUTLASTED', win: false, line: 'end.timeout_loss', desc: 'You survived the hour — but another nation held more of the world.' },
+    timeout_loss: { title: 'OUTLASTED', win: false, line: 'end.timeout_loss', desc: 'You survived the hour — but when time ran out, another alliance held more of the world than yours.' },
     resign: { title: 'WITHDRAWAL', win: false, line: 'end.resign', desc: 'You signed the instrument of surrender.' },
     surrender: { title: 'CAPITULATION', win: false, line: 'end.defeat', desc: 'A missile found your capital, and your government signed the surrender.' },
   };
@@ -13313,7 +13328,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     const html = `<div class="end ${win ? 'win' : 'lose'} ${kind}">
       <div class="end-top"><canvas class="end-portrait" width="160" height="160"></canvas>
         <div><span class="tag">${win ? 'MISSION COMPLETE' : kind === 'winter' ? 'NO WINNERS' : 'MISSION FAILED'} · ENDING ${Object.keys(MP.Game.ENDINGS).indexOf(kind) + 1}</span>
-        <h1>${E.title}</h1><p>${E.desc}</p>${winner && kind !== 'winter' ? `<p class="dim">Largest nation: ${MP.Flags.img(winner.flag, 'flag xs')} ${U.esc(winner.name)}</p>` : ''}</div></div>
+        <h1>${E.title}</h1><p>${E.desc}</p>${(kind === 'timeout_win' || kind === 'timeout_loss') && S.endBloc ? `<p class="dim">Largest alliance: ${S.endBloc.ids.map((id) => S.nations[id]).filter(Boolean).map((n) => MP.Flags.img(n.flag, 'flag xs') + ' ' + U.esc(n.name)).join(' + ')} — ${U.fmtPct(S.endBloc.pct)}${kind === 'timeout_loss' ? ` · your bloc: ${U.fmtPct(S.endBloc.mine)}` : ''}</p>` : winner && kind !== 'winter' ? `<p class="dim">Largest nation: ${MP.Flags.img(winner.flag, 'flag xs')} ${U.esc(winner.name)}</p>` : ''}</div></div>
       <div class="end-grid">
         <div><span>Peak land</span><b>${U.fmtPct(st.peakPct)}</b></div><div><span>Final rank</span><b>${p && p.alive ? '#' + (al.indexOf(p) + 1) : '—'}</b></div>
         <div><span>Capitals taken</span><b>${st.capitals}</b></div><div><span>Nations ended</span><b>${st.eliminated}</b></div>

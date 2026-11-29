@@ -1348,7 +1348,7 @@
     const html = `<div class="end ${win ? 'win' : 'lose'} ${kind}">
       <div class="end-top"><canvas class="end-portrait" width="160" height="160"></canvas>
         <div><span class="tag">${win ? 'MISSION COMPLETE' : kind === 'winter' ? 'NO WINNERS' : 'MISSION FAILED'} · ENDING ${Object.keys(MP.Game.ENDINGS).indexOf(kind) + 1}</span>
-        <h1>${E.title}</h1><p>${E.desc}</p>${winner && kind !== 'winter' ? `<p class="dim">Largest nation: ${MP.Flags.img(winner.flag, 'flag xs')} ${U.esc(winner.name)}</p>` : ''}</div></div>
+        <h1>${E.title}</h1><p>${E.desc}</p>${(kind === 'timeout_win' || kind === 'timeout_loss') && S.endBloc ? `<p class="dim">Largest alliance: ${S.endBloc.ids.map((id) => S.nations[id]).filter(Boolean).map((n) => MP.Flags.img(n.flag, 'flag xs') + ' ' + U.esc(n.name)).join(' + ')} — ${U.fmtPct(S.endBloc.pct)}${kind === 'timeout_loss' ? ` · your bloc: ${U.fmtPct(S.endBloc.mine)}` : ''}</p>` : winner && kind !== 'winter' ? `<p class="dim">Largest nation: ${MP.Flags.img(winner.flag, 'flag xs')} ${U.esc(winner.name)}</p>` : ''}</div></div>
       <div class="end-grid">
         <div><span>Peak land</span><b>${U.fmtPct(st.peakPct)}</b></div><div><span>Final rank</span><b>${p && p.alive ? '#' + (al.indexOf(p) + 1) : '—'}</b></div>
         <div><span>Capitals taken</span><b>${st.capitals}</b></div><div><span>Nations ended</span><b>${st.eliminated}</b></div>
