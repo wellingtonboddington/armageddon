@@ -266,6 +266,7 @@
       R.clampCam();
     }
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    if (S && R.view !== 'map') { flushTerritory(); if (R.view === 'orbit') drawOrbitView(); else drawMoonView(); return; }
     let shx = 0, shy = 0;
     if (R.shake > 0.1) { shx = U.R.range(-R.shake, R.shake); shy = U.R.range(-R.shake, R.shake); R.shake *= Math.pow(0.02, dtReal); }
     ctx.translate(shx, shy);
@@ -284,6 +285,7 @@
         ctx.drawImage(terrCv, sx0, sy0, sx1 - sx0, sy1 - sy0, dx, dy, dw, dh);
       }
     }
+    if (S && S.winter) drawWinter(dtReal);
     // screen grid (tactical)
     drawGrid();
     if (!S) return;
@@ -497,6 +499,204 @@
     }
   }
 
+  // ---------------- nuclear winter: grey ash over the map ----------------
+  const flakes = [];
+  function drawWinter(dt) {
+    ctx.fillStyle = 'rgba(205,218,236,0.16)'; ctx.fillRect(-20, -20, VW + 40, VH + 40);
+    if (!flakes.length) for (let i = 0; i < 140; i++) flakes.push([Math.random() * VW, Math.random() * VH, 0.4 + Math.random() * 1.2, Math.random() * 6]);
+    ctx.fillStyle = 'rgba(235,240,248,0.75)';
+    for (const f of flakes) {
+      f[1] += (14 + f[2] * 18) * dt; f[0] += Math.sin(timeNow * 0.7 + f[3]) * 10 * dt;
+      if (f[1] > VH + 4) { f[1] = -4; f[0] = Math.random() * VW; }
+      ctx.fillRect(f[0], f[1], f[2] + 0.6, f[2] + 0.6);
+    }
+  }
+
+  // ---------------- space views: ORBIT (Earth, satellites, orbital weapons) and the MOON ----------------
+  R.view = 'map';
+  R.setView = function (v) {
+    if (R.view === v) return;
+    R.view = v;
+    MP.SFX && MP.SFX.play('toggle');
+    MP.HUD && MP.HUD.syncView && MP.HUD.syncView();
+  };
+  const stars = [];
+  function starfield() {
+    ctx.fillStyle = '#02030a'; ctx.fillRect(0, 0, VW, VH);
+    if (!stars.length) for (let i = 0; i < 260; i++) stars.push([Math.random(), Math.random(), Math.random() * 1.4 + 0.2, Math.random() * 6]);
+    for (const s of stars) { ctx.fillStyle = `rgba(230,235,255,${0.25 + 0.5 * Math.abs(Math.sin(timeNow * 0.6 + s[3]))})`; ctx.fillRect(s[0] * VW, s[1] * VH, s[2], s[2]); }
+  }
+  R.orbitGeo = function () { return { cx: VW * 0.42, cy: VH * 0.52, Rg: Math.min(VW, VH) * 0.3, mx: VW * 0.73, my: VH * 0.44, mr: Math.min(VW, VH) * 0.085 }; };
+  let orbitLon = null;
+  function globeLon0() { const p = G.player(); if (orbitLon == null) orbitLon = p && p.capital >= 0 ? World.toLonLat(p.capX, p.capY)[0] : 0; return orbitLon + timeNow * 3; }
+  // where a map point appears on the globe (null on the far side)
+  function globePt(wx, wy, g, lon0) {
+    const [lon] = World.toLonLat(wx, wy);
+    let rel = ((lon - lon0) % 360 + 540) % 360 - 180;
+    if (Math.abs(rel) > 90) return null;
+    return [g.cx + g.Rg * Math.sin(rel * Math.PI / 180), g.cy - g.Rg + (wy / World.H) * 2 * g.Rg];
+  }
+  function drawGlobe(cx, cy, Rg, lon0, withTerritory) {
+    ctx.save();
+    ctx.beginPath(); ctx.arc(cx, cy, Rg, 0, 7); ctx.clip();
+    ctx.fillStyle = '#0b2340'; ctx.fillRect(cx - Rg, cy - Rg, Rg * 2, Rg * 2);
+    const N = 64, W = World.W;
+    ctx.imageSmoothingEnabled = true;
+    for (let k = 0; k < N; k++) {
+      const a1 = -90 + 180 * k / N, a2 = a1 + 180 / N;
+      const x1 = cx + Rg * Math.sin(a1 * Math.PI / 180), x2 = cx + Rg * Math.sin(a2 * Math.PI / 180);
+      let L = ((lon0 + a1) % 360 + 540) % 360 - 180;
+      let sx = (L + 180) / 360 * W, sw = (180 / N) / 360 * W;
+      const dw = Math.max(0.6, x2 - x1 + 0.6);
+      const part = (src, from, width, dxOff, dwPart) => ctx.drawImage(src, from, 0, width, World.H, x1 + dxOff, cy - Rg, dwPart, Rg * 2);
+      for (const src of withTerritory ? [terrainCv, terrCv] : [terrainCv]) {
+        if (sx + sw <= W) part(src, sx, sw, 0, dw);
+        else { const w1 = W - sx; part(src, sx, w1, 0, dw * w1 / sw); part(src, 0, sw - w1, dw * w1 / sw, dw * (sw - w1) / sw); }
+      }
+    }
+    if (G.S && G.S.winter) { ctx.fillStyle = 'rgba(210,222,240,0.28)'; ctx.fillRect(cx - Rg, cy - Rg, Rg * 2, Rg * 2); }
+    const sh = ctx.createRadialGradient(cx - Rg * 0.35, cy - Rg * 0.35, Rg * 0.1, cx, cy, Rg);
+    sh.addColorStop(0, 'rgba(255,255,255,0.10)'); sh.addColorStop(0.55, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,10,0.7)');
+    ctx.fillStyle = sh; ctx.fillRect(cx - Rg, cy - Rg, Rg * 2, Rg * 2);
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(120,180,255,0.35)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(cx, cy, Rg + 2.5, 0, 7); ctx.stroke();
+  }
+  function drawOrbitView() {
+    const S = G.S, p = G.player(), g = R.orbitGeo(), lon0 = globeLon0();
+    starfield();
+    drawGlobe(g.cx, g.cy, g.Rg, lon0, true);
+    // satellites on tilted orbits; those behind Earth are hidden by it
+    for (const n of S.nations) {
+      if (!n || !n.space || !n.space.sats) continue;
+      const col = p && n.id === p.id ? '#ffd21f' : U.rgb(n.color);
+      for (let k = 0; k < Math.min(12, n.space.sats); k++) {
+        const tilt = ((n.id * 0.7 + k * 1.3) % 3.14) - 1.57, a = timeNow * (0.3 + 0.04 * k) + n.id + k * 2.1;
+        const ex = Math.cos(a) * g.Rg * 1.38, ey = Math.sin(a) * g.Rg * 0.3;
+        const x = g.cx + ex * Math.cos(tilt * 0.4) - ey * Math.sin(tilt * 0.4), y = g.cy + ex * Math.sin(tilt * 0.4) + ey * Math.cos(tilt * 0.4);
+        if (Math.sin(a) < 0 && U.dist2(x, y, g.cx, g.cy) < g.Rg * g.Rg) continue;
+        MP.Icons.drawGlyph(ctx, 'satellite', x - 7, y - 7, 14, col);
+      }
+    }
+    // orbital weapons on their ring; an aligning one shows its countdown
+    ctx.font = `bold 10px ${MP.FONT_MONO}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    for (const n of S.nations) {
+      if (!n || !n.space || !n.space.orbitals.length) continue;
+      const mine = p && n.id === p.id;
+      for (const o of n.space.orbitals) {
+        let rel = ((MP.Space.orbLon(o) - lon0) % 360 + 540) % 360 - 180;
+        const x = g.cx + g.Rg * 1.16 * Math.sin(rel * Math.PI / 180), y = g.cy - g.Rg * 0.18 * Math.cos(rel * Math.PI / 180);
+        if (Math.abs(rel) > 90 && U.dist2(x, y, g.cx, g.cy) < g.Rg * g.Rg) continue;
+        ctx.fillStyle = mine ? '#ff4433' : 'rgba(255,90,60,0.8)';
+        ctx.beginPath(); ctx.moveTo(x, y - 6); ctx.lineTo(x + 5, y); ctx.lineTo(x, y + 6); ctx.lineTo(x - 5, y); ctx.closePath(); ctx.fill();
+        if (o.aim) {
+          ctx.fillStyle = (timeNow * 4 | 0) % 2 ? '#ffd21f' : '#ff4433';
+          ctx.fillText('ALIGNING ' + Math.max(0, Math.ceil(o.aim.at - S.t)) + 's', x, y - 8);
+          const tp = globePt(o.aim.x, o.aim.y, g, lon0);
+          if (tp) { ctx.strokeStyle = 'rgba(255,68,51,0.6)'; ctx.setLineDash([3, 4]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(tp[0], tp[1]); ctx.stroke(); ctx.setLineDash([]); }
+        }
+      }
+    }
+    // rockets: up to orbit, out to the Moon, back down to a pad
+    for (const r of (S.rockets || [])) {
+      const f = U.clamp((S.t - r.t0) / r.T, 0, 1), base = globePt(r.x, r.y, g, lon0) || [g.cx, g.cy - g.Rg];
+      let x, y;
+      if (r.stage === 'up' && r.kind === 'expedition') { x = base[0] + (g.mx - base[0]) * f; y = base[1] + (g.my - base[1]) * f - Math.sin(f * Math.PI) * 60; }
+      else { const dx = base[0] - g.cx, dy = base[1] - g.cy, L = Math.hypot(dx, dy) || 1, k = r.stage === 'up' ? f : 1 - f; x = base[0] + dx / L * g.Rg * 0.45 * k; y = base[1] + dy / L * g.Rg * 0.45 * k; }
+      ctx.fillStyle = '#ece6cf'; ctx.beginPath(); ctx.arc(x, y, 2.5, 0, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(255,170,60,0.8)'; ctx.beginPath(); ctx.arc(x, y + 4, 1.8, 0, 7); ctx.fill();
+    }
+    // the Moon
+    drawMoonDisk(g.mx, g.my, g.mr, false);
+    ctx.fillStyle = '#c9c4b2'; ctx.font = `bold 11px ${MP.FONT_MONO}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.fillText('THE MOON — CLICK TO GO THERE', g.mx, g.my + g.mr + 6);
+    viewTitle('ORBIT', p && p.space ? `YOUR SATELLITES ${p.space.sats} · ORBITAL WEAPONS ${p.space.orbitals.length} · CLICK EARTH FOR THE MAP` : 'CLICK EARTH FOR THE MAP · B OPENS THE SPACE PROGRAM');
+  }
+  function viewTitle(t, sub) {
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.fillStyle = '#ffd21f'; ctx.font = `800 22px ${MP.FONT_HEAD || 'sans-serif'}`; ctx.fillText(t, VW / 2, 74);
+    ctx.fillStyle = '#8d8670'; ctx.font = `11px ${MP.FONT_MONO}`; ctx.fillText(sub, VW / 2, 100);
+  }
+  // the Moon's sector map, cached as a small image (re-drawn when ownership changes)
+  let moonCv = null, moonVer = -1;
+  function moonImage() {
+    const M = MP.Space.Moon.get(), S = G.S;
+    if (moonCv && moonVer === M.ver) return moonCv;
+    const GR = M.GR;
+    if (!moonCv) { moonCv = document.createElement('canvas'); moonCv.width = GR; moonCv.height = GR; }
+    const c = moonCv.getContext('2d'), img = c.createImageData(GR, GR), d = img.data;
+    for (let y = 0; y < GR; y++) for (let x = 0; x < GR; x++) {
+      const i = x + y * GR, sid = M.grid[i], o = i * 4;
+      if (sid < 0) { d[o + 3] = 0; continue; }
+      const nz = (Math.sin(x * 0.9) * Math.cos(y * 0.7) + Math.sin(x * 0.23 + y * 0.31) * 1.6 + Math.cos(x * 0.071 - y * 0.113) * 2.2);
+      let g0 = 150 + nz * 9 + (sid % 3) * 6;
+      const s = M.sectors[sid];
+      let r = g0, gg = g0, b = g0 - 6;
+      if (s.owner && S.nations[s.owner]) { const col = S.nations[s.owner].color; r = r * 0.45 + col[0] * 0.55; gg = gg * 0.45 + col[1] * 0.55; b = b * 0.45 + col[2] * 0.55; }
+      const edge = (x + 1 < GR && M.grid[i + 1] >= 0 && M.grid[i + 1] !== sid) || (y + 1 < GR && M.grid[i + GR] >= 0 && M.grid[i + GR] !== sid);
+      if (edge) { r *= 0.45; gg *= 0.45; b *= 0.45; }
+      d[o] = r; d[o + 1] = gg; d[o + 2] = b; d[o + 3] = 255;
+    }
+    c.putImageData(img, 0, 0);
+    moonVer = M.ver;
+    return moonCv;
+  }
+  function drawMoonDisk(cx, cy, Rm, shade) {
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.beginPath(); ctx.arc(cx, cy, Rm, 0, 7); ctx.clip();
+    ctx.fillStyle = '#5c5a55'; ctx.fillRect(cx - Rm, cy - Rm, Rm * 2, Rm * 2);
+    ctx.drawImage(moonImage(), cx - Rm, cy - Rm, Rm * 2, Rm * 2);
+    const sh = ctx.createRadialGradient(cx - Rm * 0.3, cy - Rm * 0.3, Rm * 0.1, cx, cy, Rm);
+    sh.addColorStop(0, 'rgba(255,255,255,0.08)'); sh.addColorStop(0.6, 'rgba(0,0,0,0)'); sh.addColorStop(1, `rgba(0,0,0,${shade === false ? 0.6 : 0.45})`);
+    ctx.fillStyle = sh; ctx.fillRect(cx - Rm, cy - Rm, Rm * 2, Rm * 2);
+    ctx.restore();
+  }
+  R.moonGeo = function () { return { cx: VW * 0.44, cy: VH * 0.53, Rm: Math.min(VW, VH) * 0.33, ex: VW * 0.75, ey: VH * 0.72, er: Math.min(VW, VH) * 0.06 }; };
+  R.moonHit = function (sx, sy) {
+    const g = R.moonGeo(), M = MP.Space.Moon.get();
+    const x = (sx - g.cx) / g.Rm, y = (sy - g.cy) / g.Rm;
+    if (x * x + y * y > 1) return -1;
+    const gx = Math.floor((x + 1) / 2 * M.GR), gy = Math.floor((y + 1) / 2 * M.GR);
+    return gx >= 0 && gy >= 0 && gx < M.GR && gy < M.GR ? M.grid[gx + gy * M.GR] : -1;
+  };
+  function drawMoonView() {
+    const S = G.S, p = G.player(), g = R.moonGeo(), M = MP.Space.Moon.get(), H = MP.HUD;
+    starfield();
+    drawGlobe(g.ex, g.ey, g.er, globeLon0(), false);
+    ctx.fillStyle = '#8fb6e8'; ctx.font = `bold 10px ${MP.FONT_MONO}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.fillText('EARTH — CLICK TO RETURN', g.ex, g.ey + g.er + 6);
+    drawMoonDisk(g.cx, g.cy, g.Rm, true);
+    const sel = H ? H.moonSel : -1;
+    const at = (s) => [g.cx + s.cx * g.Rm, g.cy + s.cy * g.Rm];
+    // battles
+    for (const a of M.attacks) {
+      const d = M.sectors[a.to], [tx, ty] = at(d);
+      const [fx, fy] = a.src >= 0 ? at(M.sectors[a.src]) : [g.ex, g.ey];
+      planArrow(fx, fy, tx, ty, p && a.from === p.id ? 'rgba(255,210,31,0.9)' : 'rgba(255,68,51,0.85)', 3);
+      ctx.fillStyle = '#ece6cf'; ctx.font = `bold 10px ${MP.FONT_MONO}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText(U.fmtK(a.troops), (fx + tx) / 2, (fy + ty) / 2 - 4);
+    }
+    if (sel >= 0 && M.sectors[sel]) { const s = M.sectors[sel], [x, y] = at(s); ctx.strokeStyle = 'rgba(255,210,31,0.35)'; ctx.setLineDash([3, 5]); ctx.lineWidth = 1; for (const j of s.adj) { const [x2, y2] = at(M.sectors[j]); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x2, y2); ctx.stroke(); } ctx.setLineDash([]); }
+    ctx.textAlign = 'center';
+    for (const s of M.sectors) {
+      const [x, y] = at(s), n = s.owner ? S.nations[s.owner] : null;
+      if (sel === s.i) { ctx.strokeStyle = '#ffd21f'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 22 + Math.sin(timeNow * 5) * 2, 0, 7); ctx.stroke(); }
+      ctx.fillStyle = 'rgba(10,10,8,0.65)'; ctx.font = `9px ${MP.FONT_MONO}`; ctx.textBaseline = 'top';
+      const nm = s.name.toUpperCase(); const nw = ctx.measureText(nm).width; ctx.fillRect(x - nw / 2 - 2, y + 9, nw + 4, 11);
+      ctx.fillStyle = '#d8d2bc'; ctx.fillText(nm, x, y + 10);
+      if (!n) continue;
+      const fl = MP.Flags.canvas(n.flag, 60, 40);
+      ctx.strokeStyle = '#d8d2bc'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(x - 10, y + 6); ctx.lineTo(x - 10, y - 22); ctx.stroke();
+      ctx.drawImage(fl, x - 9, y - 22, 22, 14);
+      if (s.capital) MP.Icons.drawGlyph(ctx, 'capital', x + 14, y - 24, 12, '#ffd21f');
+      ctx.fillStyle = 'rgba(10,10,8,0.85)'; const tl = U.fmtK(s.troops); ctx.font = `bold 10px ${MP.FONT_MONO}`; const tw = ctx.measureText(tl).width; ctx.fillRect(x - tw / 2 - 3, y - 6, tw + 6, 13);
+      ctx.fillStyle = p && n.id === p.id ? '#ffd21f' : '#ece6cf'; ctx.textBaseline = 'middle'; ctx.fillText(tl, x, y + 0.5);
+      const icons = []; if (s.b.habitat) icons.push('city'); if (s.b.mine) icons.push('enrich'); if (s.b.fort) icons.push('fort'); if (s.b.pad) icons.push('pad');
+      icons.forEach((ic, k) => MP.Icons.drawGlyph(ctx, ic, x - icons.length * 6 + k * 12, y + 22, 11, '#ece6cf'));
+    }
+    const mine = p ? MP.Space.Moon.presence(p) : 0;
+    viewTitle(S.lunar ? 'THE MOON — THE LAST WAR' : 'THE MOON', mine ? `YOU HOLD ${mine} SECTOR${mine > 1 ? 'S' : ''}${MP.Space.Moon.hasCapital(p) ? ' · LUNAR CAPITAL STANDS' : ' · NO LUNAR CAPITAL YET'} · CLICK A SECTOR` : 'SEND AN EXPEDITION FROM A SPACE STATION TO PLANT YOUR FLAG · CLICK A SECTOR');
+  }
+
   // MG cones of fire (own MGs faintly, hovered or firing ones clearly) and tracers; drone swarms, bursts and zones
   function coneFill(cx, cy, R, aim, half, fill, stroke) {
     const [sx, sy] = R2s(cx, cy);
@@ -520,9 +720,10 @@
       const R0 = E.mgRange(s);
       if (!onScreen(s.x, s.y, R0 * cam.z + 10)) continue;
       const mine = p && s.owner === p.id, firing = s.fireUntil > S.t, hovered = R.hoverStruct === s;
-      if (!(mine && cam.z > 1.2) && !firing && !hovered) continue;
+      const showAll = mine && H && H.coverage;
+      if (!(mine && (cam.z > 1.2 || showAll)) && !firing && !hovered) continue;
       const col = S.nations[s.owner].color;
-      coneFill(s.x + 0.5, s.y + 0.5, R0, s.aim, E.mgHalf(s), firing ? 'rgba(255,90,40,0.12)' : `rgba(${col[0]},${col[1]},${col[2]},${hovered ? 0.14 : 0.06})`, hovered || firing ? 'rgba(255,240,200,0.55)' : null);
+      coneFill(s.x + 0.5, s.y + 0.5, R0, s.aim, E.mgHalf(s), firing ? 'rgba(255,90,40,0.12)' : showAll ? 'rgba(255,210,31,0.13)' : `rgba(${col[0]},${col[1]},${col[2]},${hovered ? 0.14 : 0.06})`, hovered || firing || showAll ? 'rgba(255,240,200,0.6)' : null);
       if (firing && s.fireAt) {
         const [sx, sy] = R.w2s(s.x + 0.5, s.y + 0.5);
         for (let k = 0; k < 3; k++) {
@@ -535,7 +736,60 @@
         if ((timeNow * 14 | 0) % 2) { ctx.fillStyle = 'rgba(255,220,120,0.9)'; ctx.beginPath(); ctx.arc(sx + Math.cos(s.aim) * 6, sy + Math.sin(s.aim) * 6, 3, 0, 7); ctx.fill(); }
       }
     }
-    // degraded zones after a drone burst
+    // V: our drone hubs' support zone and launch range
+    if (p && H && H.coverage) for (const s of p.st.drone) {
+      if (s.build > 0) continue;
+      const [sx, sy] = R.w2s(s.x + 0.5, s.y + 0.5);
+      ctx.strokeStyle = 'rgba(255,210,31,0.45)'; ctx.setLineDash([4, 6]); ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(sx, sy, E.hubZone(s) * cam.z, 0, 7); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,120,60,0.6)'; ctx.beginPath(); ctx.arc(sx, sy, E.hubTrigger(s) * cam.z, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    }
+    // satellites: priority targets with the best odds, while aiming a weapon (or with V)
+    if (p && p.space && p.space.sats && MP.Space && H && ((H.mode && H.mode.kind === 'weapon') || H.coverage)) {
+      const tg = MP.Space.priorityTargets(p, H.mode && H.mode.kind === 'weapon' ? H.mode.w : 'ICBM');
+      ctx.font = `bold 10px ${MP.FONT_MONO}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      for (const t of tg) {
+        if (!onScreen(t.x, t.y, 20)) continue;
+        const [sx, sy] = R.w2s(t.x, t.y), good = t.odds > 0.6, col = good ? '#7dff5a' : t.odds > 0.3 ? '#ffd21f' : '#ff7a50';
+        ctx.strokeStyle = col; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(sx, sy, 9, 0, 7); ctx.moveTo(sx - 14, sy); ctx.lineTo(sx - 5, sy); ctx.moveTo(sx + 5, sy); ctx.lineTo(sx + 14, sy); ctx.moveTo(sx, sy - 14); ctx.lineTo(sx, sy - 5); ctx.moveTo(sx, sy + 5); ctx.lineTo(sx, sy + 14); ctx.stroke();
+        ctx.fillStyle = 'rgba(10,10,8,0.85)'; const lab = '◆ ' + Math.round(t.odds * 100) + '%'; const tw = ctx.measureText(lab).width; ctx.fillRect(sx - tw / 2 - 3, sy - 28, tw + 6, 13);
+        ctx.fillStyle = col; ctx.fillText(lab, sx, sy - 16);
+      }
+    }
+    // remnants of nations that fell in the nuclear winter: rebuild them for half price
+    if (S.remnants && S.remnants.size && cam.z > 1.1) for (const r of S.remnants.values()) {
+      if (!onScreen(r.x, r.y)) continue;
+      const [sx, sy] = R.w2s(r.x + 0.5, r.y + 0.5), sz = U.clamp(cam.z * 3.2, 9, 20);
+      const glyph = { mg: 'mg', drone: 'dronehub', station: 'rocket', pad: 'pad' }[r.type] || (C.BUILD[r.type] ? C.BUILD[r.type].icon : 'fort');
+      ctx.globalAlpha = 0.5; MP.Icons.drawGlyph(ctx, glyph, sx - sz / 2, sy - sz / 2, sz, '#9a9488'); ctx.globalAlpha = 1;
+      ctx.strokeStyle = 'rgba(154,148,136,0.6)'; ctx.setLineDash([2, 3]); ctx.lineWidth = 1; ctx.strokeRect(sx - sz / 2 - 2, sy - sz / 2 - 2, sz + 4, sz + 4); ctx.setLineDash([]);
+    }
+    // rockets leaving (and boosters returning to) the ground
+    if (S.rockets) for (const r of S.rockets) {
+      const f = (S.t - r.t0) / r.T;
+      let wx = r.x, wy = r.y, lift;
+      if (r.stage === 'up') { if (f > 0.5) continue; lift = f / 0.5; }
+      else { const pad = S.structs.find((s) => s.id === r.pad); if (!pad || f < 0.5) continue; wx = pad.x + 0.5; wy = pad.y + 0.5; lift = 1 - (f - 0.5) / 0.5; }
+      if (!onScreen(wx, wy, 200)) continue;
+      const [sx, sy0] = R.w2s(wx, wy), sy = sy0 - lift * lift * 260;
+      const g2 = ctx.createLinearGradient(sx, sy, sx, sy + 40); g2.addColorStop(0, 'rgba(255,220,120,0.9)'); g2.addColorStop(1, 'rgba(255,120,40,0)');
+      ctx.fillStyle = g2; ctx.beginPath(); ctx.moveTo(sx - 3, sy + 6); ctx.lineTo(sx + 3, sy + 6); ctx.lineTo(sx, sy + 40); ctx.fill();
+      ctx.fillStyle = '#ece6cf'; ctx.beginPath(); ctx.moveTo(sx, sy - 9); ctx.lineTo(sx + 3, sy - 2); ctx.lineTo(sx + 3, sy + 6); ctx.lineTo(sx - 3, sy + 6); ctx.lineTo(sx - 3, sy - 2); ctx.closePath(); ctx.fill();
+    }
+    // the Resistance: our partisan groups (to everyone else, they are specks in the grass)
+    if (S.resist && p) {
+      const sel = H && H.resSel;
+      for (const g of S.resist.groups) {
+        if (!g.alive || !onScreen(g.x, g.y, 20)) continue;
+        const [sx, sy] = R.w2s(g.x, g.y);
+        if (g.moving) { const [tx, ty] = R.w2s(g.tx, g.ty); ctx.strokeStyle = 'rgba(255,210,31,0.45)'; ctx.setLineDash([3, 4]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(tx, ty); ctx.stroke(); ctx.setLineDash([]); }
+        ctx.fillStyle = 'rgba(10,10,8,0.85)'; ctx.beginPath(); ctx.arc(sx, sy, 8, 0, 7); ctx.fill();
+        ctx.strokeStyle = sel === g.id ? '#ffd21f' : 'rgba(255,210,31,0.6)'; ctx.lineWidth = sel === g.id ? 2.2 : 1.2; ctx.stroke();
+        MP.Icons.drawGlyph(ctx, 'troops', sx - 5.5, sy - 5.5, 11, '#ffd21f');
+        g._sx = sx; g._sy = sy;
+      }
+    }
     if (S.droneZones) for (const z of S.droneZones) {
       if (!onScreen(z.x, z.y, z.r * cam.z)) continue;
       const [sx, sy] = R.w2s(z.x, z.y), life = U.clamp((z.until - S.t) / C.DRONE.debuff, 0, 1);
@@ -582,7 +836,7 @@
       const n = S.nations[s.owner];
       const size = Math.round(base * (s.type === 'city' ? 1.05 : 0.92));
       const [sx, sy] = R.w2s(s.x + 0.5, s.y + 0.5);
-      const glyph = { city: 'city', port: 'port', factory: 'factory', hub: 'hub', enrich: 'enrich', fort: 'fort', silo: 'silo', radar: 'radar', sam: 'sam', abm: 'abm', laser: 'laser', aegis: 'aegis', mg: 'mg', drone: 'dronehub' }[s.type];
+      const glyph = { city: 'city', port: 'port', factory: 'factory', hub: 'hub', enrich: 'enrich', fort: 'fort', silo: 'silo', radar: 'radar', sam: 'sam', abm: 'abm', laser: 'laser', aegis: 'aegis', mg: 'mg', drone: 'dronehub', station: 'rocket', pad: 'pad' }[s.type];
       const spr = MP.Icons.sprite(glyph, n.color, Math.max(12, Math.round(size * DPR)));
       ctx.globalAlpha = s.build > 0 ? 0.55 : (s.disabledUntil > S.t ? 0.4 + 0.3 * Math.sin(timeNow * 20) : 1);
       ctx.drawImage(spr, sx - size / 2, sy - size / 2, size, size);

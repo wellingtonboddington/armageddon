@@ -514,6 +514,30 @@ body.watch .hud-bc .buildbar, body.watch .hud-bc .stats, body.watch #h-dock, bod
 .atr .odds { font-style: normal; font-size: 9.5px; margin-left: 4px; letter-spacing: .02em; }
 .atr .odds.up { color: var(--green); } .atr .odds.dn { color: var(--red); }
 
+/* ---------- space program, views, winter, resistance ---------- */
+.space-panel { position: absolute; top: 10px; right: 330px; width: 360px; max-height: calc(100vh - 220px); overflow: auto; padding-bottom: 8px; pointer-events: auto; z-index: 6; }
+.space-panel h4 { margin: 8px 9px 4px; font-size: 10px; letter-spacing: .12em; color: var(--y); }
+.sp-tabs { display: flex; gap: 4px; margin: 2px 8px 6px; }
+.sp-tabs .btn { flex: 1; }
+.sp-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin: 4px 9px; font-size: 10.5px; }
+.sp-launch { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 8px; }
+.sp-launch .btn { font-size: 9.5px; padding: 4px 7px; }
+.sp-note { margin: 4px 9px; font-size: 10px; color: var(--dim); line-height: 1.45; }
+.sp-wide { display: block; width: calc(100% - 16px); margin: 6px 8px; }
+.sp-sector { margin: 4px 9px; font-size: 11px; }
+.viewbar { display: flex; gap: 4px; }
+.winter-chip { background: rgba(20, 26, 36, .92); border: 1px solid #8fb6e8; color: #dce8f8; padding: 4px 12px; font-size: 10.5px; letter-spacing: .05em; }
+.winter-chip b { color: #bcd8ff; }
+#hud.spaceview .hud-bc .buildbar, #hud.spaceview #h-front { opacity: .35; }
+.resist .rs-stats { display: flex; justify-content: space-between; margin: 4px 9px; font-size: 10.5px; }
+.resist .rs-stats b { color: var(--y); }
+.rs-hold { display: grid; grid-template-columns: auto 1fr auto; gap: 6px; align-items: center; margin: 6px 9px 0; font-size: 9.5px; color: var(--dim); }
+.rs-hold .bar { position: relative; height: 7px; background: #1c1a12; border: 1px solid var(--line); }
+.rs-hold .bar i { position: absolute; left: 0; top: 0; bottom: 0; }
+.rs-hold .bar s { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #fff; text-decoration: none; }
+.rs-hold b { color: var(--text); }
+@media (max-width: 1300px) { .space-panel { right: 290px; width: 320px; } }
+
 /* ==== src/advisor/advisor.css ==== */
 /* MIDNIGHT PROTOCOL — VESPER advisor. Every selector is .vsp- prefixed; colours come from the host palette. */
 .vsp, .vsp *, .vsp *::before, .vsp *::after { box-sizing: border-box; }
@@ -968,13 +992,15 @@ rle:"ALwDtQcADLU1AAS1FQAEtTwAI6H4AQAHoQgAugFOBAAKTjAAgAFBBgArQQQArgFBDAAHQRIABEE
     silo:    { key: '8', name: 'Missile Silo', icon: 'silo', base: 20000, a: 12000, p: 1.2, time: 10, u: 100 },
     mg:      { key: '9', name: 'MG Placement', icon: 'mg', base: 1000, a: 1000, p: 1, time: 4, u: 0, aim: true, maxLevel: 3 },   // designer: 1,000, +1,000 per MG placed or upgraded
     drone:   { key: '0', name: 'Drone Hub', icon: 'dronehub', base: 12000, a: 8000, p: 1.2, time: 8, u: 0 },
+    station: { key: 'P', name: 'Space Station', icon: 'rocket', base: 40000, a: 30000, p: 1.2, time: 15, u: 0, needs: 'Space', maxLevel: 5 },
+    pad:     { key: 'Q', name: 'Landing Pad', icon: 'pad', base: 15000, a: 10000, p: 1.2, time: 8, u: 0, needs: 'Space', maxLevel: 5 },
     radar:   { key: 'K', name: 'Radar', icon: 'radar', base: 12000, a: 7000, p: 1.2, time: 6, u: 0, defense: true },
     sam:     { key: 'G', name: 'SAM Site', icon: 'sam', base: 15000, a: 9000, p: 1.2, time: 6, u: 50, defense: true },
     abm:     { key: 'Y', name: 'ABM Site', icon: 'abm', base: 30000, a: 18000, p: 1.2, time: 8, u: 150, defense: true },
     laser:   { key: 'U', name: 'Laser Array', icon: 'laser', base: 45000, a: 25000, p: 1.2, time: 10, u: 250, defense: true },
     aegis:   { key: 'J', name: 'Aegis Net', icon: 'aegis', base: 40000, a: 22000, p: 1.2, time: 10, u: 200, defense: true },
   };
-  C.BUILD_ORDER = ['city', 'port', 'factory', 'hub', 'enrich', 'fort', 'warship', 'silo', 'mg', 'drone'];
+  C.BUILD_ORDER = ['city', 'port', 'factory', 'hub', 'enrich', 'fort', 'warship', 'silo', 'mg', 'drone', 'station', 'pad'];
   // MG placement: aims a cone of fire when placed; enemies inside it are slowed and bleed, and the ground stays fresh
   C.MG = { range: 30, half: 0.52, grow: 1.2, slow: 0.15, loss: 0.25, step: 0.05, freshMul: 2, suppress: 30, aaChance: 0.3 };
   // Drone hub: supports drone divisions in its zone and launches swarms at enemy fronts / divisions / buildings
@@ -1004,6 +1030,26 @@ rle:"ALwDtQcADLU1AAS1FQAEtTwAI6H4AQAHoQgAugFOBAAKTjAAgAFBBgArQQQArgFBDAAHQRIABEE
     EMP:        { key: 'E', defcon: 4, research: [30000, 100, 30], cost: [20000, 80],  radius: 30, speed: 32, range: 500, arc: 0.35, from: 'silo', nuclear: false, icon: 'emp' },
   };
   C.WEAPON_ORDER = ['Airstrike', 'Tactical', 'Hypersonic', 'ICBM', 'MIRV', 'Orbital', 'EMP'];
+  // the space program is researched like a weapon but never fired (it unlocks space stations and landing pads)
+  C.WEAPON.Space = { key: '', defcon: 5, research: [80000, 300, 60], cost: [0, 0], radius: 0, speed: 0, range: 0, from: 'none', nuclear: false, icon: 'rocket', noFire: true };
+  C.SPACE = {
+    rocket: [20000, 0],                 // a new rocket
+    payload: { satellite: [8000, 0], orbital: null, expedition: [15000, 0] }, // orbital = the Orbital weapon's price
+    reuse: 0.5,                         // a re-entry rocket parked on a landing pad: the whole launch costs 50% less
+    rocketBuild: 25,                    // s for a station to assemble a rocket (÷ station level)
+    flight: 8, moonFlight: 22, returnT: 18,
+    expeditionTroops: 5000,
+    align: [8, 30],                     // orbital weapon alignment: 8 s + up to 30 s by orbital position
+    satIntercept: 0.75,                 // satellites: your orbital weapons are intercepted 25% less often
+  };
+  // the Moon: sectors (craters and maria) to plant flags on, build in and fight over
+  C.MOON = {
+    sectors: ['Mare Tranquillitatis', 'Mare Serenitatis', 'Mare Imbrium', 'Oceanus Procellarum', 'Mare Crisium', 'Mare Fecunditatis', 'Mare Nubium', 'Mare Frigoris', 'Mare Nectaris', 'Mare Vaporum', 'Mare Humorum', 'Tycho', 'Copernicus', 'Kepler', 'Clavius', 'Plato', 'Aristarchus', 'Shackleton', 'Grimaldi', 'Archimedes'],
+    build: { habitat: [20000, 0], mine: [15000, 0], fort: [12000, 0], pad: [18000, 0], capital: [50000, 100] },
+    habitatGrowth: 18, sectorCap: 25000, mineCredits: 70, mineUranium: 0.35, fortDef: 0.6, capitalDef: 1.5, rate: 0.06,
+  };
+  // nuclear winter: an event, not an ending — 10 years, +10 months per detonation; 30 years = TOTAL NUCLEAR WINTER
+  C.WINTER = { months: 120, perHit: 10, total: 360, clockAfter: 360 };
   C.SILO_RELOAD = 30;
   C.DEFCON_DISCOUNT = 0.75; // DEFCON 1
 
@@ -2126,6 +2172,20 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       c.fillStyle = '#000'; for (const x of [0.2, 0.4, 0.6, 0.8]) { c.beginPath(); c.arc(x, 0.72, 0.05, 0, 7); c.fill(); } c.fillStyle = '#fff';
     },
     gun(c) { c.beginPath(); c.arc(0.32, 0.72, 0.16, 0, 7); c.fill(); c.save(); c.translate(0.32, 0.6); c.rotate(-0.6); c.fillRect(0, -0.05, 0.62, 0.1); c.restore(); c.fillRect(0.08, 0.82, 0.6, 0.06); },
+    rocket(c) { // a launch tower with a rocket
+      c.beginPath(); c.moveTo(0.5, 0.06); c.quadraticCurveTo(0.64, 0.2, 0.62, 0.5); c.lineTo(0.62, 0.74); c.lineTo(0.38, 0.74); c.lineTo(0.38, 0.5); c.quadraticCurveTo(0.36, 0.2, 0.5, 0.06); c.fill();
+      c.beginPath(); c.moveTo(0.38, 0.58); c.lineTo(0.26, 0.8); c.lineTo(0.38, 0.74); c.moveTo(0.62, 0.58); c.lineTo(0.74, 0.8); c.lineTo(0.62, 0.74); c.fill();
+      c.fillRect(0.2, 0.86, 0.6, 0.08); c.fillRect(0.8, 0.2, 0.06, 0.66);
+    },
+    pad(c) { // a landing pad: ring with an H
+      c.lineWidth = 0.08; c.beginPath(); c.arc(0.5, 0.5, 0.38, 0, 7); c.stroke();
+      c.fillRect(0.34, 0.3, 0.08, 0.4); c.fillRect(0.58, 0.3, 0.08, 0.4); c.fillRect(0.34, 0.46, 0.32, 0.08);
+    },
+    satellite(c) {
+      c.fillRect(0.4, 0.4, 0.2, 0.2); c.fillRect(0.06, 0.44, 0.3, 0.12); c.fillRect(0.64, 0.44, 0.3, 0.12);
+      c.lineWidth = 0.05; c.beginPath(); c.moveTo(0.5, 0.4); c.lineTo(0.5, 0.2); c.stroke(); c.beginPath(); c.arc(0.5, 0.18, 0.05, 0, 7); c.fill();
+    },
+    moon(c) { c.beginPath(); c.arc(0.5, 0.5, 0.4, 0, 7); c.fill(); c.fillStyle = '#000'; for (const [x, y, r] of [[0.38, 0.4, 0.08], [0.62, 0.58, 0.06], [0.48, 0.66, 0.05]]) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); } c.fillStyle = '#fff'; },
     mg(c) { // machine gun on a tripod
       c.fillRect(0.12, 0.38, 0.58, 0.12); c.fillRect(0.66, 0.41, 0.26, 0.06); c.fillRect(0.3, 0.3, 0.16, 0.1);
       c.lineWidth = 0.07; c.beginPath(); c.moveTo(0.36, 0.5); c.lineTo(0.18, 0.86); c.moveTo(0.36, 0.5); c.lineTo(0.54, 0.86); c.moveTo(0.36, 0.5); c.lineTo(0.36, 0.86); c.stroke();
@@ -4737,7 +4797,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       troops: 0, credits: C.START_CREDITS, uranium: C.START_URANIUM,
       tiles: 0, sx: 0, sy: 0, sxx: 0, syy: 0, sxy: 0,
       border: new Set(),
-      st: { city: [], port: [], factory: [], hub: [], enrich: [], fort: [], silo: [], radar: [], sam: [], abm: [], laser: [], aegis: [], mg: [], drone: [] },
+      st: { city: [], port: [], factory: [], hub: [], enrich: [], fort: [], silo: [], radar: [], sam: [], abm: [], laser: [], aegis: [], mg: [], drone: [], station: [], pad: [] },
       levels: {},              // total levels owned per type (for cost ladder)
       research: {}, researching: null,
       allies: new Set(), truces: new Map(), embargo: new Set(), wars: new Set(),
@@ -5088,15 +5148,33 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
   G.eliminate = function (vid, by) {
     const S = G.S, v = S.nations[vid];
     if (!v || !v.alive) return;
+    if (MP.Space && MP.Space.Moon.hasCapital(v)) { // the nation lives on from its lunar capital
+      if (v.earthLost) return;
+      v.earthLost = true; v.lastHitBy = by;
+      const a0 = S.nations[by], winter0 = !!S.winter;
+      for (const s of S.structs.slice()) if (s.owner === vid) G.removeStruct(s);
+      const tiles = []; for (let t = 0; t < World.N; t++) if (S.owner[t] === vid) tiles.push(t);
+      for (const t of tiles) G.setOwner(t, !winter0 && a0 && a0.alive ? by : 0, C.DUG_IN_SECONDS);
+      v.capital = -1;
+      for (const at of S.attacks) if (at.from === vid || at.to === vid) at.done = true;
+      MP.Game.wire('FLASH', `${v.name} HAS LOST EARTH — ITS LUNAR CAPITAL CARRIES THE NATION`, v.isPlayer ? 'bad' : 'flash');
+      if (v.isPlayer) { MP.Game.notify('moon.earthlost', { text: 'Our last ground on Earth has fallen. The lunar capital still stands — the nation lives on the Moon.', priority: 3 }); if (MP.Render.setView) MP.Render.setView('moon'); }
+      return;
+    }
     v.alive = false; v.eliminatedBy = by; v.eliminatedAt = S.t;
     // hand remaining land to the conqueror (or leave it)
     const a = S.nations[by];
+    // nuclear winter: a fallen nation's buildings become remnants (rebuildable at half price) and its land empties
+    const winter = !!S.winter;
+    for (const s of S.structs.slice()) if (s.owner === vid) {
+      if (winter) { S.remnants = S.remnants || new Map(); S.remnants.set(s.tile, { type: s.type, level: s.level, x: s.x, y: s.y, tile: s.tile }); }
+      G.removeStruct(s);
+    }
     if (v.tiles > 0) {
       const tiles = [];
       for (let t = 0; t < World.N; t++) if (S.owner[t] === vid) tiles.push(t);
-      for (const t of tiles) G.setOwner(t, a && a.alive ? by : 0, C.DUG_IN_SECONDS);
+      for (const t of tiles) G.setOwner(t, !winter && a && a.alive ? by : 0, winter ? 0 : C.DUG_IN_SECONDS);
     }
-    for (const s of S.structs.slice()) if (s.owner === vid) G.removeStruct(s);
     // stop its attacks
     for (const at of S.attacks) if (at.from === vid || at.to === vid) at.done = true;
     // wars transfer: the victim's enemies now distrust the conqueror; its allies resent it
@@ -5142,6 +5220,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
         g = 1000 * C.GROW_K * Math.pow(Math.max(0, T), C.GROW_P) * (1 - n.troops / n.cap) + C.GROW_FLOOR;
         g *= G.mod(n, 'growth') * (n.supplyGrowth == null ? 1 : n.supplyGrowth) * (1 - 0.5 * (n.falloutFrac || 0));
         if (n.wars.size) g *= G.mod(n, 'warGrowth');                         // Reinforcements
+        if (S.winter) g = 0;                                                    // nuclear winter: troops cannot be replaced
         if (n.ai) g *= MP.CONFIG.DIFFICULTY[n.difficulty].eff;
         // the Void Armada is fed from orbit: it can be bled, but never into a death spiral
         if (n.morale != null && n.morale < 1) g *= 0.4 + 0.6 * n.morale;  // a shaken nation recruits slowly
@@ -5206,6 +5285,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     if (t < 0 || t >= World.N) return { ok: false, reason: 'Off the map' };
     const x = t % w, y = (t / w) | 0;
     const b = C.BUILD[type];
+    if (b.needs && !n.research[b.needs]) return { ok: false, reason: 'Research the Space Program first (SPACE panel)' };
     if (type === 'warship') {
       // any own port within 90 tiles of the click (land or sea)
       let best = null, bd = 1e9;
@@ -5226,6 +5306,11 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       return { ok: true, tile: up.tile, upgrade: up };
     }
     if (!World.land[t] || S.owner[t] !== n.id) return { ok: false, reason: 'Must be your land' };
+    // a remnant of the same type on our land (left by a nation that fell in the nuclear winter): rebuild it at half price
+    if (S.remnants && S.remnants.size) for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+      const r = S.remnants.get(t + dx + dy * w);
+      if (r && r.type === type && S.owner[r.tile] === n.id) return { ok: true, tile: r.tile, remnant: r };
+    }
     let tile = t;
     if (type === 'port') {
       let best = -1, bd = 1e9;
@@ -5269,6 +5354,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       return null;
     }
     const cost = G.structCost(n, type, !!chk.upgrade);
+    if (chk.remnant) { cost.credits = Math.round(cost.credits * 0.5); cost.u = Math.round(cost.u * 0.5); }
     if (n.credits < cost.credits || n.uranium < cost.u) {
       if (n.isPlayer && !quiet) { MP.SFX.play('error'); MP.Game.toast('Not enough ' + (n.credits < cost.credits ? 'credits' : 'uranium'), 'bad'); MP.Game.notify('build.cant_afford', { type: C.BUILD[type].name }); }
       return null;
@@ -5294,6 +5380,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       if (n.isPlayer) MP.SFX.play('upgrade');
     } else {
       s = G.addStruct(n, type, chk.tile, Object.assign({ build: time, buildMax: time, depositTile: chk.deposit ? chk.deposit.tile : undefined }, extra || {}));
+      if (chk.remnant) { s.level = chk.remnant.level; n.levels[type] += chk.remnant.level - 1; S.remnants.delete(chk.remnant.tile); if (n.isPlayer) MP.Game.toast(`Remnant rebuilt at level ${s.level} for half price`, 'good'); }
       if (n.isPlayer) MP.SFX.play('build');
     }
     S.roadsDirty = true;
@@ -7104,6 +7191,13 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     if (tgt && G.isAllied(n.id, tgt)) return { ok: false, reason: 'Target is an ally' };
     if (tgt === n.id) return { ok: false, reason: 'That is your own land' };
     if (w === 'Airstrike' && MP.Weather.stormAt(x, y)) return { ok: false, reason: 'Storm over target — aircraft grounded' };
+    if (def.noFire) return { ok: false, reason: 'Not a weapon' };
+    // nations other than the Void Armada fire orbital weapons they already put in orbit (paid up front, at launch)
+    if (def.from === 'orbit' && !n.isAlien) {
+      const o = MP.Space && MP.Space.readyOrbital(n);
+      if (!o) return { ok: false, reason: 'No orbital weapon in orbit — launch one from a Space Station (SPACE panel)' };
+      return { ok: true, cost: { credits: 0, u: 0 }, from: null, orbital: o };
+    }
     const cost = Wp.launchCost(n, w);
     if (n.credits < cost.credits) return { ok: false, reason: 'Not enough credits' };
     if (n.uranium < cost.u) return { ok: false, reason: 'Not enough uranium' };
@@ -7129,6 +7223,13 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     const t = Math.round(x) + Math.round(y) * World.W;
     const target = S.owner[t];
     if (target) MP.War.declareWar(n.id, target);
+    if (def.from === 'orbit' && chk.orbital) {
+      // the warhead aligns its orbit over the target first, then descends
+      const o = chk.orbital, T = MP.Space.alignTime(o, x, y);
+      o.aim = { x, y, at: S.t + T, target };
+      if (n.isPlayer) { MP.Game.wire('ADVISOR', `ORBITAL WEAPON ALIGNING — DESCENT IN ${Math.ceil(T)}s`, 'good'); MP.SFX.play('orbitalCharge'); }
+      return o;
+    }
     if (def.from === 'orbit') {
       n.orbitalReady = S.t + def.cooldown * G.mod(n, 'orbitalCd');
       const m = { id: mid++, w, owner: n.id, x0: x, y0: y - 60, x1: x, y1: y, t: 0, T: def.charge, target, orbital: true, style: n.missileStyle || 'standard', det: n.detonation };
@@ -7297,6 +7398,20 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     }
   };
 
+  // an aligned orbital warhead begins its descent
+  Wp.dropOrbital = function (n, o) {
+    const S = G.S, def = C.WEAPON.Orbital, x = o.aim.x, y = o.aim.y;
+    const t = Math.round(x) + Math.round(y) * World.W, target = S.owner[t];
+    if (target && target !== n.id) MP.War.declareWar(n.id, target);
+    const m = { id: mid++, w: 'Orbital', owner: n.id, x0: x, y0: y - 60, x1: x, y1: y, t: 0, T: def.charge, target, orbital: true, style: n.missileStyle || 'standard', det: n.detonation };
+    S.missiles.push(m);
+    n.launches++;
+    Wp.detect(m);
+    const p = G.player();
+    if (n.isPlayer || (target && p && target === p.id)) MP.SFX.play('orbitalCharge');
+    return m;
+  };
+
   Wp.tryIntercept = function (m, dt) {
     const S = G.S;
     const v = m.target;
@@ -7318,7 +7433,9 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       if (U.dist2(s.x, s.y, m.x1, m.y1) > dd.range * dd.range) continue;
       s.ammo--;
       const owner = S.nations[s.owner];
-      const p = Math.min(C.WARN.cap, dd.vs[m.w] * factor * G.mod(owner, 'intercept'));
+      let p = Math.min(C.WARN.cap, dd.vs[m.w] * factor * G.mod(owner, 'intercept'));
+      // satellites guide the attacker's orbital weapons: 25% fewer interceptions
+      if (m.w === 'Orbital') { const att = S.nations[m.owner]; if (att && att.space && att.space.sats > 0) p *= C.SPACE.satIntercept; }
       const hit = S.rng() < p;
       MP.FX && MP.FX.interceptor(s.x, s.y, m, hit);
       const pl = G.player();
@@ -7409,6 +7526,8 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       if (p && p.alive && Wp.inFalloutOf(p.id, cx, cy, R * 1.25)) MP.Game.notify('fallout.us', {});
     }
     S.clock -= (C.CLOCK[m.w] || 0) / (m.warhead ? C.WEAPON.MIRV.warheads : 1) * (owner && owner.isAlien ? 0.15 : 1); // alien fire is not human escalation
+    // during a nuclear winter every nuclear detonation or orbital hit adds 10 months to it
+    if (S.winter && (def.nuclear || m.w === 'Orbital')) MP.Game.extendWinter(m.warhead ? 1 / C.WEAPON.MIRV.warheads : 1);
     for (const n of capsHit) MP.Game.capitalStruck(n, m.owner, m.w);
     MP.FX && MP.FX.detonation(cx, cy, R, m.w, m.det);
     const p = G.player();
@@ -7670,6 +7789,351 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
 })();
 
 ;
+/* ==== src/js/15c_space.js ==== */
+/* MIDNIGHT PROTOCOL — space: the space program (stations, landing pads, rockets and re-entry boosters), satellites,
+   orbital weapons that wait in orbit and align before they strike, and the Moon (sectors to plant flags on, lunar
+   buildings, a lunar capital, battles, and the lunar endgame after a TOTAL NUCLEAR WINTER). */
+(function () {
+  'use strict';
+  const MP = window.MP, U = MP.U, C = MP.CONFIG, World = MP.World, G = MP.G;
+  const Sp = (MP.Space = {});
+  const Moon = (Sp.Moon = {});
+  const SP = C.SPACE, MO = C.MOON;
+
+  const sp = (n) => n.space || (n.space = { sats: 0, orbitals: [], nextOrb: 1 });
+  Sp.of = sp;
+
+  // ---------------- launches ----------------
+  Sp.payloadCost = (kind) => (kind === 'orbital' ? C.WEAPON.Orbital.cost : SP.payload[kind]);
+  // rocket + payload; a re-entry rocket parked on a landing pad makes the whole launch 50% cheaper
+  Sp.launchCost = function (n, kind, reuse) {
+    const r = SP.rocket, p = Sp.payloadCost(kind), m = reuse ? SP.reuse : 1;
+    return { credits: Math.round((r[0] + p[0]) * m), u: Math.round((r[1] + p[1]) * m) };
+  };
+  Sp.source = function (n) {
+    const S = G.S;
+    for (const p of n.st.pad) if (G.isActive(p) && (p.parked || 0) > 0) return { pad: p, reuse: true };
+    for (const s of n.st.station) if (G.isActive(s) && (s.rocketAt || 0) <= S.t) return { station: s, reuse: false };
+    return null;
+  };
+  Sp.nextRocketIn = function (n) {
+    const S = G.S;
+    let best = 1e9;
+    for (const s of n.st.station) if (G.isActive(s)) best = Math.min(best, Math.max(0, (s.rocketAt || 0) - S.t));
+    return best;
+  };
+  Sp.canLaunch = function (n, kind) {
+    const S = G.S;
+    if (!n.research.Space) return { ok: false, reason: 'Research the Space Program first' };
+    if (!n.st.station.some((s) => G.isActive(s))) return { ok: false, reason: 'Build a Space Station (P)' };
+    if (kind === 'orbital' && !n.research.Orbital) return { ok: false, reason: 'Research the Orbital weapon in the arsenal first' };
+    if (kind === 'orbital' && S.defcon > C.WEAPON.Orbital.defcon) return { ok: false, reason: 'Orbital weapons wait for DEFCON ' + C.WEAPON.Orbital.defcon };
+    const src = Sp.source(n);
+    if (!src) return { ok: false, reason: 'No rocket ready — next in ' + Math.ceil(Sp.nextRocketIn(n)) + 's' };
+    const cost = Sp.launchCost(n, kind, src.reuse);
+    if (n.credits < cost.credits) return { ok: false, reason: 'Not enough credits (' + U.fmtK(cost.credits) + ')' };
+    if (n.uranium < cost.u) return { ok: false, reason: 'Not enough uranium (' + cost.u + ')' };
+    if (kind === 'expedition' && n.troops < SP.expeditionTroops + 1000) return { ok: false, reason: 'Not enough troops to send ' + U.fmtK(SP.expeditionTroops) };
+    return { ok: true, cost, src };
+  };
+  Sp.launch = function (n, kind, sector) {
+    const S = G.S, chk = Sp.canLaunch(n, kind);
+    if (!chk.ok) return chk;
+    n.credits -= chk.cost.credits; n.uranium -= chk.cost.u;
+    const src = chk.src, from = src.pad || src.station;
+    if (src.pad) src.pad.parked--;
+    else src.station.rocketAt = S.t + SP.rocketBuild / Math.max(1, src.station.level);
+    // re-entry: a landing pad with room catches the booster after the payload is delivered
+    const pad = n.st.pad.find((p) => G.isActive(p) && (p.parked || 0) + (p.inbound || 0) < p.level);
+    if (pad) pad.inbound = (pad.inbound || 0) + 1;
+    const troops = kind === 'expedition' ? SP.expeditionTroops : 0;
+    n.troops -= troops;
+    S.rockets = S.rockets || [];
+    S._rocketId = (S._rocketId || 0) + 1;
+    S.rockets.push({ id: S._rocketId, owner: n.id, kind, x: from.x + 0.5, y: from.y + 0.5, t0: S.t, T: kind === 'expedition' ? SP.moonFlight : SP.flight,
+      pad: pad ? pad.id : 0, sector: sector != null ? sector : -1, troops, stage: 'up' });
+    if (n.isPlayer) {
+      MP.SFX.play('launch', from.x, from.y);
+      MP.Game.wire('ADVISOR', { satellite: 'ROCKET AWAY — SATELLITE TO ORBIT', orbital: 'ROCKET AWAY — ORBITAL WEAPON TO ORBIT', expedition: 'ROCKET AWAY — EXPEDITION TO THE MOON' }[kind] + (src.reuse ? ' (RE-ENTRY ROCKET)' : ''), 'good');
+    }
+    return { ok: true, cost: chk.cost, reuse: src.reuse };
+  };
+
+  function arrive(n, r) {
+    const S = G.S;
+    if (!n || !n.alive) return;
+    const s = sp(n);
+    if (r.kind === 'satellite') {
+      s.sats++;
+      if (n.isPlayer) MP.Game.notify('space.sat', { text: `Satellite in orbit. Priority targets with the best odds now show on the map while you aim.`, priority: 2 });
+    } else if (r.kind === 'orbital') {
+      s.orbitals.push({ id: s.nextOrb++, lon0: S.rng() * 360, born: S.t });
+      if (n.isPlayer) MP.Game.notify('space.orbital', { text: `Orbital weapon in orbit. Press O and pick a target — it will align, then descend.`, priority: 2 });
+    } else if (r.kind === 'expedition') Moon.land(n, r.sector, r.troops);
+  }
+
+  // ---------------- orbital weapons ----------------
+  Sp.orbLon = (o) => ((o.lon0 + (G.S.t - o.born) * 4) % 360 + 360) % 360 - 180;
+  Sp.readyOrbital = (n) => (n.space ? n.space.orbitals.find((o) => !o.aim) : null);
+  // the warhead fires its thrusters to line up over the target; the further round the orbit, the longer it takes
+  Sp.alignTime = function (o, x, y) {
+    const [lon] = World.toLonLat(x, y);
+    let d = Math.abs(lon - Sp.orbLon(o)); if (d > 180) d = 360 - d;
+    return SP.align[0] + SP.align[1] * d / 180;
+  };
+
+  // ---------------- per tick ----------------
+  Sp.tick = function (dt) {
+    const S = G.S;
+    S.rockets = S.rockets || [];
+    for (let i = S.rockets.length - 1; i >= 0; i--) {
+      const r = S.rockets[i], n = S.nations[r.owner];
+      if (S.t - r.t0 < r.T) continue;
+      if (r.stage === 'up') {
+        arrive(n, r);
+        if (r.pad) { r.stage = 'down'; r.t0 = S.t; r.T = SP.returnT; } else S.rockets.splice(i, 1);
+      } else {
+        const pad = S.structs.find((s) => s.id === r.pad);
+        if (pad && pad.owner === r.owner) {
+          pad.inbound = Math.max(0, (pad.inbound || 0) - 1); pad.parked = (pad.parked || 0) + 1;
+          if (n && n.isPlayer) MP.Game.wire('ADVISOR', 'BOOSTER LANDED — A RE-ENTRY ROCKET IS READY (50% CHEAPER LAUNCH)', 'good');
+        }
+        S.rockets.splice(i, 1);
+      }
+    }
+    for (const n of S.nations) {
+      if (!n || !n.space || !n.space.orbitals.length) continue;
+      for (let i = n.space.orbitals.length - 1; i >= 0; i--) {
+        const o = n.space.orbitals[i];
+        if (o.aim && S.t >= o.aim.at) { n.space.orbitals.splice(i, 1); MP.Weapons.dropOrbital(n, o); }
+      }
+    }
+    S._moonT = (S._moonT || 0) + dt;
+    if (S._moonT >= 1) { S._moonT = 0; Moon.tick(); }
+  };
+
+  // ---------------- satellite intel: priority targets with the best odds ----------------
+  const VALUE = { silo: 5, station: 5, city: 3, enrich: 3, factory: 2, drone: 2, hub: 2, port: 1.5 };
+  let intelCache = null, intelT = -1, intelW = '';
+  Sp.priorityTargets = function (p, w) {
+    const S = G.S;
+    if (!p || !p.space || !p.space.sats) return [];
+    w = w || 'ICBM';
+    if (intelCache && S.t - intelT < 2 && intelW === w) return intelCache;
+    const defs = S.structs.filter((s) => C.DEFENSE[s.type] && C.DEFENSE[s.type].vs && C.DEFENSE[s.type].vs[w] && G.isActive(s));
+    const out = [];
+    const consider = (owner, x, y, value, label) => {
+      if (owner === p.id || G.isAllied(owner, p.id)) return;
+      let survive = 1;
+      for (const s of defs) {
+        if (s.owner !== owner && !G.isAllied(s.owner, owner)) continue;
+        const dd = C.DEFENSE[s.type];
+        if (U.dist2(s.x, s.y, x, y) > dd.range * dd.range) continue;
+        survive *= Math.pow(1 - Math.min(0.95, dd.vs[w]), s.level);
+      }
+      out.push({ x, y, odds: survive, score: value * (0.25 + survive), label });
+    };
+    for (const s of S.structs) { const v = VALUE[s.type]; if (v && s.owner && G.isActive(s)) consider(s.owner, s.x + 0.5, s.y + 0.5, v * (1 + 0.2 * (s.level - 1)), C.BUILD[s.type].name); }
+    for (const n of S.nations) if (n && n.alive && n.capital >= 0 && n !== p) consider(n.id, n.capX + 0.5, n.capY + 0.5, 6, n.name + ' CAPITAL');
+    out.sort((a, b) => b.score - a.score);
+    intelCache = out.slice(0, 14); intelT = S.t; intelW = w;
+    return intelCache;
+  };
+
+  // ---------------- AI ----------------
+  function placeNear(n, type) {
+    const S = G.S, W = World.W;
+    for (let r = 4; r < 40; r += 3) for (let k = 0; k < 10; k++) {
+      const a = k / 10 * Math.PI * 2, t = Math.round(n.capX + Math.cos(a) * r) + Math.round(n.capY + Math.sin(a) * r) * W;
+      if (t < 0 || t >= World.N || S.owner[t] !== n.id) continue;
+      const chk = MP.Eco.checkPlace(n, type, t);
+      if (chk.ok && !chk.upgrade && MP.Eco.canAfford(n, type)) return MP.Eco.place(n, type, t, true);
+    }
+    return null;
+  }
+  Sp.ai = function (n) {
+    const S = G.S;
+    if (S.phase !== 'play' || n.isAlien || !n.ai) return;
+    if (S.t < (n.ai.spaceT || 0)) return;
+    n.ai.spaceT = S.t + 8 + S.rng() * 8;
+    const pers = C.PERSONALITIES[n.personality] || {};
+    if (!n.research.Space) {
+      if (!n.researching && n.credits > 150000 && S.defcon <= 3 && S.rng() < 0.25 * ((pers.nuke || 0.6) + 0.4)) MP.Weapons.startResearch(n, 'Space');
+      return;
+    }
+    if (!n.st.station.length) { if (n.credits > 60000) placeNear(n, 'station'); return; }
+    if (!n.st.pad.length && n.credits > 40000 && S.rng() < 0.4) { placeNear(n, 'pad'); return; }
+    const s = sp(n);
+    if (s.sats < 1 && n.credits > 40000) { Sp.launch(n, 'satellite'); return; }
+    if (n.research.Orbital && s.orbitals.length < 2 && n.credits > 120000 && S.defcon <= 2 && S.rng() < 0.5) { Sp.launch(n, 'orbital'); return; }
+    const lunar = Moon.presence(n);
+    if (n.troops > 30000 && n.credits > 80000 && S.rng() < (S.winter ? 0.5 : 0.18) && (lunar < 3 || S.winter)) { Sp.launch(n, 'expedition', Moon.pickLanding(n)); }
+  };
+
+  // ======================================================================================================
+  //   THE MOON
+  // ======================================================================================================
+  function lcg(seed) { let s = (seed >>> 0) || 1; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; }
+  Moon.get = function () {
+    const S = G.S;
+    if (S.moon && S.moon.grid) return S.moon;
+    const rnd = lcg((S.seed || 1) ^ 0x9e3779b9);
+    const pts = [];
+    for (let tries = 0; pts.length < MO.sectors.length && tries < 20000; tries++) {
+      const x = rnd() * 2 - 1, y = rnd() * 2 - 1;
+      if (x * x + y * y > 0.86) continue;
+      const minD = tries < 8000 ? 0.12 : 0.05;
+      if (pts.every((q) => (q[0] - x) ** 2 + (q[1] - y) ** 2 > minD)) pts.push([x, y]);
+    }
+    const old = S.moon && S.moon.sectors;
+    const sectors = pts.map((q, i) => Object.assign({ i, name: MO.sectors[i], x: q[0], y: q[1], owner: 0, troops: 0, b: { habitat: 0, mine: 0, fort: 0, pad: 0 }, capital: false }, old && old[i] ? old[i] : {}));
+    const GR = 160, grid = new Int16Array(GR * GR).fill(-1);
+    const acc = sectors.map(() => [0, 0, 0]);
+    for (let gy = 0; gy < GR; gy++) for (let gx = 0; gx < GR; gx++) {
+      const x = (gx + 0.5) / GR * 2 - 1, y = (gy + 0.5) / GR * 2 - 1;
+      if (x * x + y * y > 0.97) continue;
+      let bi = 0, bd = 1e9;
+      for (let i = 0; i < sectors.length; i++) { const d = (sectors[i].x - x) ** 2 + (sectors[i].y - y) ** 2; if (d < bd) { bd = d; bi = i; } }
+      grid[gx + gy * GR] = bi; acc[bi][0] += x; acc[bi][1] += y; acc[bi][2]++;
+    }
+    const adj = sectors.map(() => new Set());
+    for (let gy = 0; gy < GR; gy++) for (let gx = 0; gx < GR; gx++) {
+      const a = grid[gx + gy * GR]; if (a < 0) continue;
+      const r = gx + 1 < GR ? grid[gx + 1 + gy * GR] : -1, d = gy + 1 < GR ? grid[gx + (gy + 1) * GR] : -1;
+      if (r >= 0 && r !== a) { adj[a].add(r); adj[r].add(a); }
+      if (d >= 0 && d !== a) { adj[a].add(d); adj[d].add(a); }
+    }
+    sectors.forEach((s, i) => { s.adj = Array.from(adj[i]); if (acc[i][2]) { s.cx = acc[i][0] / acc[i][2]; s.cy = acc[i][1] / acc[i][2]; } else { s.cx = s.x; s.cy = s.y; } });
+    S.moon = { sectors, grid, GR, attacks: (S.moon && S.moon.attacks) || [], ver: ((S.moon && S.moon.ver) || 0) + 1 };
+    return S.moon;
+  };
+  Moon.sectorsOf = (n) => (G.S.moon && G.S.moon.sectors ? G.S.moon.sectors.filter((s) => s.owner === n.id) : []);
+  Moon.presence = (n) => Moon.sectorsOf(n).length;
+  Moon.hasCapital = (n) => !!(n && G.S.moon && G.S.moon.sectors && G.S.moon.sectors.some((s) => s.owner === n.id && s.capital));
+  Moon.touch = () => { const M = G.S.moon; if (M) M.ver = (M.ver || 0) + 1; };
+  // where an expedition comes down: next to our own sectors, else the emptiest free sector, else the weakest enemy
+  Moon.pickLanding = function (n) {
+    const M = Moon.get(), mine = M.sectors.filter((s) => s.owner === n.id);
+    const free = M.sectors.filter((s) => !s.owner);
+    if (mine.length) { const nb = free.find((s) => mine.some((m) => m.adj.includes(s.i))); if (nb) return nb.i; return mine[0].i; }
+    if (free.length) return free[Math.floor(G.S.rng() * free.length)].i;
+    return M.sectors.filter((s) => !G.isAllied(s.owner, n.id)).sort((a, b) => a.troops - b.troops)[0].i;
+  };
+  Moon.land = function (n, i, troops) {
+    const S = G.S, M = Moon.get();
+    if (i == null || i < 0 || !M.sectors[i]) i = Moon.pickLanding(n);
+    const s = M.sectors[i];
+    if (!s.owner) {
+      s.owner = n.id; s.troops = troops; s.flagT = S.t;
+      MP.Game.wire('OSINT', `${n.name} PLANTS ITS FLAG ON THE MOON — ${s.name.toUpperCase()}`, n.isPlayer ? 'good' : 'osint');
+      if (n.isPlayer) { MP.Game.notify('moon.flag', { text: `Our flag stands on ${s.name}. Build a habitat, then a lunar capital: as long as it stands, the nation lives.`, priority: 3 }); MP.SFX.play('milestone'); }
+    } else if (s.owner === n.id || G.isAllied(s.owner, n.id)) s.troops += troops;
+    else M.attacks.push({ from: n.id, src: -1, to: i, troops });
+    Moon.touch();
+  };
+  // move troops from one of our sectors to a neighbouring sector: reinforce our own, claim a free one, attack an enemy
+  Moon.send = function (n, from, to, frac) {
+    const M = Moon.get(), a = M.sectors[from], b = M.sectors[to];
+    if (!a || !b || a.owner !== n.id) return { ok: false, reason: 'That sector is not yours' };
+    if (!a.adj.includes(to)) return { ok: false, reason: 'Sectors must border each other' };
+    const tr = Math.floor(a.troops * (frac || 0.5));
+    if (tr < 100) return { ok: false, reason: 'Not enough troops in ' + a.name };
+    if (b.owner && b.owner !== n.id && G.isAllied(b.owner, n.id)) return { ok: false, reason: 'That sector belongs to an ally' };
+    a.troops -= tr;
+    if (b.owner === n.id) b.troops += tr;
+    else M.attacks.push({ from: n.id, src: from, to, troops: tr });
+    Moon.touch();
+    return { ok: true, troops: tr };
+  };
+  Moon.buildCost = (what) => MO.build[what];
+  Moon.build = function (n, i, what) {
+    const S = G.S, M = Moon.get(), s = M.sectors[i];
+    if (!s || s.owner !== n.id) return { ok: false, reason: 'That sector is not yours' };
+    const c = MO.build[what];
+    if (what === 'capital') {
+      if (Moon.hasCapital(n)) return { ok: false, reason: 'You already have a lunar capital' };
+      if (!s.b.habitat) return { ok: false, reason: 'A lunar capital needs a habitat in the sector' };
+    } else if (s.b[what] >= 3) return { ok: false, reason: 'Maximum level' };
+    if (n.credits < c[0] || n.uranium < c[1]) return { ok: false, reason: `Costs ${U.fmtK(c[0])} credits${c[1] ? ' + ' + c[1] + ' U' : ''}` };
+    n.credits -= c[0]; n.uranium -= c[1];
+    if (what === 'capital') { s.capital = true; MP.Game.wire('OSINT', `${n.name} FOUNDS A LUNAR CAPITAL ON ${s.name.toUpperCase()}`, n.isPlayer ? 'good' : 'osint'); }
+    else s.b[what]++;
+    Moon.touch();
+    return { ok: true };
+  };
+
+  Moon.tick = function () {
+    const S = G.S;
+    if (!S.moon || !S.moon.sectors) return;
+    const M = S.moon;
+    let changed = false;
+    // habitats grow garrisons; mines pay their owner
+    for (const s of M.sectors) {
+      if (!s.owner) continue;
+      const n = S.nations[s.owner];
+      if (!n || !n.alive) { s.owner = 0; s.capital = false; changed = true; continue; }
+      if (s.b.habitat) s.troops = Math.min(MO.sectorCap, s.troops + MO.habitatGrowth * s.b.habitat * (S.winter ? 0.5 : 1));
+      if (s.b.mine) { n.credits += MO.mineCredits * s.b.mine; n.uranium += MO.mineUranium * s.b.mine; }
+    }
+    // battles: attrition each second; a garrison wiped out loses the sector (and its capital)
+    for (let i = M.attacks.length - 1; i >= 0; i--) {
+      const a = M.attacks[i], d = M.sectors[a.to], an = S.nations[a.from];
+      if (!an || !an.alive || a.troops < 1) { M.attacks.splice(i, 1); continue; }
+      if (d.owner === a.from) { d.troops += a.troops; M.attacks.splice(i, 1); changed = true; continue; }
+      if (!d.owner || d.troops < 1) { capture(d, a); M.attacks.splice(i, 1); changed = true; continue; }
+      const defMul = (1 + MO.fortDef * d.b.fort) * (d.capital ? MO.capitalDef : 1);
+      const atkLoss = MO.rate * d.troops * defMul + 20, defLoss = MO.rate * a.troops / defMul + 20;
+      a.troops -= atkLoss; d.troops -= defLoss;
+      if (d.troops <= 0) { a.troops = Math.max(1, a.troops); capture(d, a); M.attacks.splice(i, 1); changed = true; }
+      else if (a.troops <= 0) { M.attacks.splice(i, 1); changed = true; }
+    }
+    // nations that lost Earth live only while their lunar capital stands
+    for (const n of S.nations) if (n && n.alive && n.earthLost && !Moon.hasCapital(n)) { n.earthLost = false; G.eliminate(n.id, n.lastHitBy || 0); changed = true; }
+    // AI on the Moon
+    S._moonAi = (S._moonAi || 0) + 1;
+    if (S._moonAi % 4 === 0) for (const n of S.nations) if (n && n.alive && n.ai && Moon.presence(n)) moonAI(n);
+    if (changed) Moon.touch();
+    if (S.lunar) MP.Game.checkLunar();
+  };
+  function capture(d, a) {
+    const S = G.S, prev = S.nations[d.owner], n = S.nations[a.from];
+    const hadCap = d.capital;
+    d.owner = a.from; d.troops = Math.max(1, a.troops); d.capital = false; d.flagT = S.t;
+    if (prev && (prev.isPlayer || n.isPlayer)) MP.Game.wire('OSINT', `${n.name} TAKES ${d.name.toUpperCase()}${hadCap ? ' — ' + prev.name + "'S LUNAR CAPITAL FALLS" : ''}`, prev.isPlayer ? 'bad' : 'good');
+    else if (!prev && n.isPlayer) MP.Game.wire('OSINT', `OUR FLAG ON ${d.name.toUpperCase()}`, 'good');
+  }
+  function moonAI(n) {
+    const S = G.S, M = S.moon;
+    const mine = M.sectors.filter((s) => s.owner === n.id);
+    for (const s of mine) {
+      if (!s.b.habitat && n.credits > 30000) { Moon.build(n, s.i, 'habitat'); return; }
+    }
+    if (!Moon.hasCapital(n)) { const h = mine.find((s) => s.b.habitat); if (h && n.credits > 60000) { Moon.build(n, h.i, 'capital'); return; } }
+    if (n.credits > 40000 && S.rng() < 0.3) { const s = mine[S.rng.int(mine.length)]; Moon.build(n, s.i, S.rng() < 0.5 ? 'mine' : 'fort'); }
+    for (const s of mine) {
+      if (s.troops < 1500) continue;
+      for (const j of s.adj) {
+        const t = M.sectors[j];
+        if (t.owner === n.id || (t.owner && G.isAllied(t.owner, n.id))) continue;
+        const def = t.troops * (1 + MO.fortDef * t.b.fort) * (t.capital ? MO.capitalDef : 1);
+        if (!t.owner || s.troops * 0.6 > def * 1.4 || (S.lunar && s.troops * 0.6 > def)) { Moon.send(n, s.i, j, 0.6); return; }
+      }
+    }
+  }
+  Moon.serialize = function () {
+    const M = G.S.moon;
+    if (!M || !M.sectors) return null;
+    return { sectors: M.sectors.map((s) => ({ owner: s.owner, troops: s.troops, b: s.b, capital: s.capital })), attacks: M.attacks };
+  };
+  Moon.load = function (d) {
+    if (!d) return;
+    const S = G.S;
+    S.moon = { sectors: d.sectors, attacks: d.attacks || [] };
+    Moon.get();
+  };
+})();
+
+;
 /* ==== src/js/16_diplo.js ==== */
 /* MIDNIGHT PROTOCOL — diplomacy (alliances, truces, embargoes, gifts, betrayal) and the
    Global Council (original mechanic). */
@@ -7715,8 +8179,13 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     s -= D.allianceCount(b) * 0.08;
     s += (pers.ally - 0.6) * 0.5;
     if (b.wars.size > 2) s += 0.1; // stretched nations want friends
-    const p = 1 / (1 + Math.exp(-s * 3.2)) + (G.has(a, 'diplomacy') ? 0.12 : 0);
+    const p = 1 / (1 + Math.exp(-s * 3.2)) + (G.has(a, 'diplomacy') ? 0.12 : 0) + D.resistBonus(a, b);
     return U.clamp(p, 0.04, 0.95);
+  };
+  // a risen (or resisting) Partisan nation: whoever fights its occupier is 45% more willing to deal with it
+  D.resistBonus = function (a, b) {
+    const occ = a.risen ? a.risen.occ : a.resisting && G.S.resist ? G.S.resist.occ : 0;
+    return occ && b.wars.has(occ) ? 0.45 : 0;
   };
 
   D.truceOdds = function (a, b) {
@@ -7731,7 +8200,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     if (a.traitorUntil > S.t) s -= 0.4;
     const pers = C.PERSONALITIES[b.personality] || C.PERSONALITIES.opportunist;
     s -= (pers.aggro - 0.5) * 0.8;
-    return U.clamp(1 / (1 + Math.exp(-s * 2.6)) + (G.has(a, 'diplomacy') ? 0.12 : 0), 0.05, 0.95);
+    return U.clamp(1 / (1 + Math.exp(-s * 2.6)) + (G.has(a, 'diplomacy') ? 0.12 : 0) + D.resistBonus(a, b), 0.05, 0.95);
   };
 
   // ---------------- actions ----------------
@@ -8358,6 +8827,9 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       }
     }
 
+    // ---------------- the space program (stations, satellites, orbital weapons, the Moon) ----------------
+    if (MP.Space) MP.Space.ai(n);
+
     // ---------------- land war ----------------
     if (!capped && S.t - ai.lastAttack > (n.puppet && ai.focus ? 2 : 4) && fill > (n.puppet && ai.focus ? 0.2 : 0.5 - pers.aggro * 0.15)) {
       const target = AI.pickTarget(n, pers);
@@ -8758,6 +9230,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     const S = G.S;
     S.fallenRecent = (S.fallenRecent || 0) + 1;
     if (v.isPlayer) {
+      if (G.has(v, 'partisan') && MP.Resist && !S.resist && by && by.alive && !S.earthDead && MP.Resist.start(v, by)) return;
       Game.notify('end.defeat', {});
       Game.endMatch(v.surrendered ? 'surrender' : 'eliminated');
       return;
@@ -9068,7 +9541,12 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
         } else n.alive = false;
       }
       if (S.t >= S.spawnEnd) Game.beginPlay();
+    } else if (S.phase === 'play' && S.earthDead) {
+      // TOTAL NUCLEAR WINTER: Earth is frozen; only the Moon fights on
+      MP.Space.tick(dt);
     } else if (S.phase === 'play') {
+      MP.Space && MP.Space.tick(dt);
+      MP.Resist && MP.Resist.tick(dt);
       MP.Eco.tick(dt);
       MP.War.tick(dt);
       MP.Div.tick(dt);
@@ -9150,14 +9628,64 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     const parts = G.alive().filter((n) => G.has(n, 'partisan'));
     if (!parts.length) return;
     const counts = new Map(), STRIDE = 13;
+    // forts a partisan nation built that the enemy now holds work against them: 5x the bleed inside their range
+    const turned = [];
+    for (const s of S.structs) if (s.type === 'fort' && s.builtBy !== s.owner && S.nations[s.builtBy] && G.has(S.nations[s.builtBy], 'partisan')) turned.push(s);
     for (let t = (S.t * 7) % STRIDE | 0; t < World.N; t += STRIDE) {
       const h = S.home[t], o = S.owner[t];
       if (!h || !o || h === o) continue;
       const p = S.nations[h];
-      if (!p || !p.alive || !G.has(p, 'partisan') || !p.wars.has(o)) continue;
-      counts.set(o, (counts.get(o) || 0) + STRIDE);
+      if (!p || !(p.alive || p.resisting) || !G.has(p, 'partisan') || !(p.wars.has(o) || (p.resisting && S.resist && S.resist.occ === o))) continue;
+      let w = 1;
+      if (turned.length) { const x = t % World.W, y = (t / World.W) | 0; for (const f of turned) if (f.owner === o && f.builtBy === h) { const r = G.fortRange(S.nations[o], f.level); if (U.dist2(f.x, f.y, x, y) <= r * r) { w = 5; break; } } }
+      counts.set(o, (counts.get(o) || 0) + STRIDE * w);
     }
     for (const [o, c] of counts) { const e = S.nations[o]; if (e && e.alive) e.troops = Math.max(0, e.troops - c * 6); }
+  };
+
+  // ---------------- nuclear winter: a 10-year event (+10 months per detonation); 30 years = TOTAL NUCLEAR WINTER ----------------
+  Game.startWinter = function () {
+    const S = G.S;
+    if (S.winter) return;
+    S.winter = { start: S.t, left: C.WINTER.months, elapsed: 0 };
+    Game.wire('FLASH', 'MIDNIGHT — NUCLEAR WINTER. TEN YEARS OF ASH. TROOPS CAN NO LONGER BE REPLACED', 'bad');
+    Game.notify('winter.start', { text: 'Midnight. Nuclear winter has begun: ten years of ash, and every further detonation adds ten months. Our troops cannot be replaced. If it reaches thirty years, Earth is lost — only a capital on the Moon would survive it.', priority: 3 });
+    MP.SFX.play('winter');
+  };
+  Game.extendWinter = function (f) { const W = G.S.winter; if (W) W.left += C.WINTER.perHit * (f == null ? 1 : f); };
+  Game.winterEstimate = () => { const W = G.S.winter; return W ? W.elapsed + W.left : 0; };
+  Game.tickWinter = function (dt) {
+    const S = G.S, W = S.winter, m = dt / C.MONTH_SECONDS;
+    W.elapsed += m; W.left -= m;
+    if (W.elapsed + W.left >= C.WINTER.total) { Game.totalWinter(); return; }
+    if (W.left <= 0) {
+      S.winter = null; S.clock = C.WINTER.clockAfter;
+      Game.wire('FLASH', 'THE NUCLEAR WINTER LIFTS — THE SKY CLEARS', 'good');
+      Game.notify('winter.end', { text: 'The ash is settling. The winter is over, and the clock is back at six minutes to midnight.', priority: 2 });
+    }
+  };
+  Game.totalWinter = function () {
+    const S = G.S;
+    if (S.lunar || S.phase === 'over') return;
+    if (S.winter) S.winter.total = true;
+    const holders = G.alive().filter((n) => MP.Space && MP.Space.Moon.hasCapital(n));
+    Game.wire('FLASH', 'TOTAL NUCLEAR WINTER — EARTH IS LOST', 'bad');
+    if (!holders.length) { Game.endMatch('winter'); return; }
+    S.lunar = true; S.earthDead = true;
+    for (const at of S.attacks) at.done = true;
+    S.missiles.length = 0;
+    Game.notify('winter.total', { text: 'Thirty years of winter. Earth is lost. The war moves to the Moon: whoever still holds a lunar capital fights on.', priority: 3 });
+    if (MP.Render.setView) MP.Render.setView('moon');
+    Game.checkLunar();
+  };
+  Game.checkLunar = function () {
+    const S = G.S;
+    if (!S.lunar || S.phase === 'over') return;
+    const holders = G.alive().filter((n) => MP.Space.Moon.hasCapital(n));
+    const p = G.player();
+    if (!holders.length) { Game.endMatch('winter'); return; }
+    if (holders.length === 1) { Game.endMatch(p && holders[0] === p ? 'lunar' : 'lunar_loss', holders[0].id); return; }
+    if (p && !holders.includes(p)) Game.endMatch('lunar_loss', holders.sort((a, b) => MP.Space.Moon.presence(b) - MP.Space.Moon.presence(a))[0].id);
   };
 
   Game.elapsed = () => (G.S.phase === 'play' || G.S.phase === 'over') ? G.S.t - G.S.playStart : 0;
@@ -9212,6 +9740,12 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
   Game.surrender = function (v, a, why) {
     const S = G.S;
     if (!v || !v.alive || !a || !a.alive || v === a || a.isAlien) return false;
+    if (S.winter) { // nuclear winter: the government falls, its land empties, its buildings become remnants
+      Game.wire('FLASH', `${v.name} COLLAPSES IN THE WINTER — ITS LAND LIES EMPTY`, v.isPlayer ? 'bad' : 'flash');
+      v.surrendered = true; v.capRuin = null;
+      G.eliminate(v.id, a.id);
+      return true;
+    }
     Game.wire('FLASH', `${v.name} SURRENDERS TO ${a.name}`, v.isPlayer ? 'bad' : a.isPlayer ? 'good' : 'flash');
     if (a.isPlayer) { Game.notify('capital.surrender_enemy', { text: `${v.name} has surrendered. Their land and everything on it is ours.`, priority: 3 }); MP.SFX.play('milestone'); S.stats.capitals++; }
     a.credits += v.credits * 0.5; a.uranium += v.uranium * 0.5; a.troops += v.troops * 0.25;
@@ -9266,12 +9800,13 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     const el = Game.elapsed();
     // clock
     const frozen = S.council.effects.some((e) => e.id === 'testban');
-    if (!frozen) S.clock -= C.CLOCK_DRIFT_PER_SEC * dt;
+    if (!frozen && !S.winter) S.clock -= C.CLOCK_DRIFT_PER_SEC * dt;
     const clk = S.clock;
     const mark = (k, cond) => { if (cond && !S.flags[k]) { S.flags[k] = true; Game.notify(k, {}); } };
     mark('clock.5min', clk <= 300); mark('clock.2min', clk <= 120); mark('clock.1min', clk <= 60);
-    if (clk <= 60) { S._tick1 = (S._tick1 || 0) + dt; if (S._tick1 >= 1) { S._tick1 = 0; MP.SFX.play('clockTick'); } }
-    if (clk <= 0) { S.clock = 0; Game.endMatch('winter'); return; }
+    if (clk <= 60 && !S.winter) { S._tick1 = (S._tick1 || 0) + dt; if (S._tick1 >= 1) { S._tick1 = 0; MP.SFX.play('clockTick'); } }
+    if (S.winter) { S.clock = 0; Game.tickWinter(dt); if (S.phase === 'over' || S.earthDead) return; }
+    else if (clk <= 0) { S.clock = 0; Game.startWinter(); }
     if (el >= C.PROTECT_SECONDS && !S.flags.protectEnd) { S.flags.protectEnd = true; Game.wire('FLASH', 'SPAWN PROTECTION LIFTED · BORDERS ARE OPEN', 'flash'); MP.SFX.play('phase'); }
     // DEFCON
     if (S.opts.nukes !== false) {
@@ -9376,7 +9911,9 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     timeout_win: { title: 'TIMEKEEPER', win: true, line: 'end.timeout_win', desc: 'When the hour ran out, you were the largest nation on Earth.' },
     alliance: { title: 'COALITION', win: true, line: 'end.alliance_win', desc: 'Every surviving nation answers to your alliance.' },
     council: { title: 'MIDNIGHT ACCORD', win: null, line: 'end.council', desc: 'The Council ended the war on paper. The largest nation signs first.' },
-    winter: { title: 'NUCLEAR WINTER', win: false, line: 'end.winter', desc: 'The clock reached midnight. There is no winner under the ash.' },
+    winter: { title: 'TOTAL NUCLEAR WINTER', win: false, line: 'end.winter', desc: 'Thirty years of ash, and no flag left on the Moon. There is no winner.' },
+    lunar: { title: 'LUNAR SOVEREIGN', win: true, line: 'end.victory', desc: 'Earth froze under thirty years of ash. Your capital on the Moon carried the nation through.' },
+    lunar_loss: { title: 'MOONFALL', win: false, line: 'end.defeat', desc: 'Earth froze, and another flag rules the Moon.' },
     eliminated: { title: 'FALLEN', win: false, line: 'end.defeat', desc: 'Your nation has been erased from the map.' },
     overrun: { title: 'OUTPACED', win: false, line: 'end.defeat', desc: 'Another power — and its allies — claimed the world first.' },
     timeout_loss: { title: 'OUTLASTED', win: false, line: 'end.timeout_loss', desc: 'You survived the hour — but another nation held more of the world.' },
@@ -9477,6 +10014,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       stats: n.stats, eliminatedBy: n.eliminatedBy, incomeAvg: n.incomeAvg,
       puppet: !!n.puppet, isAlien: !!n.isAlien, country: n.country || 0, skills: n.skills || [], donations: n.donations || 0, giftedT: n.giftedT || 0, giftedC: n.giftedC || 0, targetId: n.targetId || 0,
       grudge: n.ai ? Array.from(n.ai.grudge.entries()) : [],
+      space: n.space ? { sats: n.space.sats, orbitals: n.space.orbitals.map((o) => ({ id: o.id, lon0: o.lon0, born: o.born - S.t })), nextOrb: n.space.nextOrb } : null, earthLost: !!n.earthLost, resisting: !!n.resisting, risen: n.risen || null,
       capitalFallen: !!n.capitalFallen, morale: n.morale == null ? 1 : n.morale, capRuin: n.capRuin ? { left: n.capRuin.deadline - S.t, by: n.capRuin.by, reb: n.capRuin.rebuildUntil ? n.capRuin.rebuildUntil - S.t : 0 } : null,
     });
     return {
@@ -9484,6 +10022,8 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       matchSeconds: S.matchSeconds, peaceSeconds: S.peaceSeconds, winPct: S.winPct, clock: S.clock, defcon: S.defcon, firstNuke: S.firstNuke,
       owner: U.rleEncode(S.owner), soft: U.rleEncode(soft), home: U.rleEncode(S.home), prevOwner: U.rleEncode(S.prevOwner), nations,
       puppetId: S.puppetId || 0, ghostForts: Array.from(S.ghostForts.entries()), inverseForts: Array.from(S.inverseForts.entries()),
+      winter: S.winter || null, remnants: S.remnants ? Array.from(S.remnants.entries()) : [], lunar: !!S.lunar, earthDead: !!S.earthDead,
+      moon: MP.Space ? MP.Space.Moon.serialize() : null, resist: MP.Resist ? MP.Resist.serialize() : null,
       alien: S.alienId ? { grace: S.alienGrace, site: S.alienSite, landed: !!S.alienLanded, revealed: !!S.alienRevealed } : null, presetMode: !!S.presetMode,
       structs: S.structs.map((s) => ({ id: s.id, type: s.type, owner: s.owner, tile: s.tile, level: s.level, build: s.build, buildMax: s.buildMax,
         disabledUntil: s.disabledUntil - S.t, ammo: s.ammo, reload: s.reload, ready: s.ready, siloT: s.siloT, depositTile: s.depositTile, aim: s.aim, prio: s.prio, mode: s.mode })),
@@ -9548,6 +10088,8 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       n.donations = nd.donations || 0; n.giftedT = nd.giftedT || 0; n.giftedC = nd.giftedC || 0; n.targetId = nd.targetId || 0;
       n.country = nd.country || 0;
       n.capitalFallen = !!nd.capitalFallen; n.morale = nd.morale == null ? 1 : nd.morale;
+      if (nd.space) n.space = { sats: nd.space.sats, orbitals: nd.space.orbitals.map((o) => ({ id: o.id, lon0: o.lon0, born: o.born + S.t })), nextOrb: nd.space.nextOrb };
+      n.earthLost = !!nd.earthLost; n.resisting = !!nd.resisting; n.risen = nd.risen || null;
       if (nd.capRuin) n.capRuin = { deadline: S.t + nd.capRuin.left, by: nd.capRuin.by, rebuildUntil: nd.capRuin.reb ? S.t + nd.capRuin.reb : 0 };
       if (nd.isAlien) { n.isAlien = true; Object.assign(n.mods, { income: 5, uranium: 5, growth: 2, cap: 2.5, buildSpeed: 0.1, attackSpeed: 1.15, orbitalCd: 0.35, nukeDamage: 0.7, alien: 1, intercept: 1.2, defendCost: 1.3 }); S.alienId = n.id; }
       if (!n.isPlayer) { MP.AI.init(n); n.ai.grudge = new Map(nd.grudge || []); }
@@ -9561,6 +10103,10 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     if (d.prevOwner) S.prevOwner.set(U.rleDecode(d.prevOwner, World.N));
     if (d.ghostForts) S.ghostForts = new Map(d.ghostForts);
     if (d.inverseForts) S.inverseForts = new Map(d.inverseForts);
+    S.winter = d.winter || null; S.lunar = !!d.lunar; S.earthDead = !!d.earthDead;
+    if (d.remnants && d.remnants.length) S.remnants = new Map(d.remnants);
+    if (d.moon && MP.Space) MP.Space.Moon.load(d.moon);
+    if (d.resist) S.resist = d.resist;
     const owner = U.rleDecode(d.owner, World.N);
     const soft = U.rleDecode(d.soft, World.N);
     for (let t = 0; t < World.N; t++) if (owner[t]) G.setOwner(t, owner[t], soft[t] || 0);
@@ -9609,6 +10155,224 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     Game.wire('FLASH', 'SESSION RESTORED · PAUSED', 'flash');
     return true;
   };
+})();
+
+;
+/* ==== src/js/19b_resistance.js ==== */
+/* MIDNIGHT PROTOCOL — the Resistance (Partisan War's second life). When a Partisan War nation falls, the player keeps
+   playing: partisan groups slip through the occupier's land, steal convoys for credits, spend credits on sabotage,
+   and earn morale. When the occupier's estimated hold on the war drops to 45% or lower, the nation rises again on
+   its old homeland. */
+(function () {
+  'use strict';
+  const MP = window.MP, U = MP.U, C = MP.CONFIG, World = MP.World, G = MP.G;
+  const R = (MP.Resist = {});
+  const BASE_GROUPS = 5, GROUP_COST = 6000, SPEED = 3.5;
+  const SAB = { silo: [8000, 6], station: [8000, 6], enrich: [5000, 4], drone: [5000, 4], sam: [4000, 3], abm: [4000, 3], laser: [4000, 3], aegis: [4000, 3],
+    mg: [3000, 3], fort: [3000, 3], factory: [3500, 3], radar: [3000, 2], city: [3000, 2], port: [3000, 2], hub: [3000, 2], pad: [3000, 2] };
+  R.sabotageCost = (type) => (SAB[type] || [3000, 2])[0];
+  R.active = () => !!(G.S && G.S.resist);
+  R.occupier = () => (R.active() ? G.S.nations[G.S.resist.occ] : null);
+
+  function addGroup(t) {
+    const r = G.S.resist, W = World.W;
+    const g = { id: r.nextId++, x: t % W + 0.5, y: ((t / W) | 0) + 0.5, alive: true, lastAct: -99 };
+    g.tx = g.x; g.ty = g.y;
+    r.groups.push(g);
+    return g;
+  }
+  function homelandTiles(pid, occId, stride) {
+    const S = G.S, out = [];
+    for (let t = 0; t < World.N; t += stride) if (S.home[t] === pid && (!occId || S.owner[t] === occId)) out.push(t);
+    return out;
+  }
+  R.start = function (p, occ) {
+    const S = G.S;
+    let pts = homelandTiles(p.id, occ.id, 5);
+    if (!pts.length) for (let t = 0; t < World.N; t += 9) if (S.owner[t] === occ.id) pts.push(t);
+    if (!pts.length) return false;
+    S.resist = { occ: occ.id, groups: [], credits: 8000, morale: 0, bought: 0, nextId: 1, hold: 1, lowFor: 0, started: S.t,
+      oldCap: p.capital >= 0 ? p.capital : p.capX + p.capY * World.W };
+    for (let i = 0; i < BASE_GROUPS; i++) addGroup(pts[S.rng.int(pts.length)]);
+    p.resisting = true;
+    MP.Game.wire('FLASH', `${p.name} HAS FALLEN — THE RESISTANCE GOES UNDERGROUND`, 'bad');
+    MP.Game.notify('resist.start', { text: `We have fallen to ${occ.name}, but not surrendered. Five partisan groups are in the field: steal their convoys, sabotage their silos and forts. When ${occ.name} starts losing its war, we rise again.`, priority: 3 });
+    MP.SFX.play('siren');
+    return true;
+  };
+  R.groupCost = () => Math.round(GROUP_COST * (1 + 0.5 * G.S.resist.bought));
+  R.buyGroup = function () {
+    const S = G.S, r = S.resist;
+    if (!r) return { ok: false, reason: 'No resistance' };
+    const c = R.groupCost();
+    if (r.credits < c) return { ok: false, reason: `A new partisan group costs ${U.fmtK(c)} credits` };
+    const alive = r.groups.filter((g) => g.alive);
+    let t;
+    if (alive.length) { const g = alive[S.rng.int(alive.length)]; t = Math.floor(g.x) + Math.floor(g.y) * World.W; }
+    else { const pts = homelandTiles(G.player().id, r.occ, 7); if (!pts.length) return { ok: false, reason: 'Nowhere left to recruit' }; t = pts[S.rng.int(pts.length)]; }
+    r.credits -= c; r.bought++;
+    addGroup(t);
+    return { ok: true, cost: c };
+  };
+  R.move = function (g, x, y) {
+    const t = Math.floor(x) + Math.floor(y) * World.W;
+    if (!g || !g.alive) return { ok: false, reason: 'No partisan group selected' };
+    if (t < 0 || t >= World.N || !World.land[t]) return { ok: false, reason: 'Partisans move over land' };
+    g.tx = x; g.ty = y;
+    return { ok: true };
+  };
+  // the occupier's (or its new masters') structure nearest the group, within reach
+  R.targetNear = function (g) {
+    const S = G.S, r = S.resist;
+    let best = null, bd = 16;
+    for (const s of S.structs) {
+      if (s.owner !== r.occ) continue;
+      const d = U.dist2(s.x + 0.5, s.y + 0.5, g.x, g.y);
+      if (d < bd) { bd = d; best = s; }
+    }
+    return best;
+  };
+  R.sabotage = function (g) {
+    const S = G.S, r = S.resist;
+    if (!g || !g.alive) return { ok: false, reason: 'No partisan group selected' };
+    const s = R.targetNear(g);
+    if (!s) return { ok: false, reason: 'Move the group next to one of their buildings' };
+    const [cost, pts] = SAB[s.type] || [3000, 2];
+    if (r.credits < cost) return { ok: false, reason: `Sabotaging a ${C.BUILD[s.type].name} costs ${U.fmtK(cost)} credits` };
+    r.credits -= cost; r.morale += pts;
+    s.disabledUntil = Math.max(s.disabledUntil || 0, S.t + (s.type === 'silo' ? 90 : 60));
+    if (s.type === 'silo') { s.ready = 0; s.siloT = Math.max(s.siloT || 0, C.SILO_RELOAD); }
+    if (s.level > 1 && (s.type === 'silo' || s.type === 'station' || s.type === 'enrich')) G.downgradeStruct(s, 1);
+    g.lastAct = S.t;
+    MP.FX && MP.FX.burst(s.x + 0.5, s.y + 0.5, [255, 160, 60], 6);
+    MP.SFX.play('explodeSmall', s.x, s.y, 0.7);
+    MP.Game.wire('IMINT', `PARTISANS SABOTAGE A ${C.BUILD[s.type].name.toUpperCase()} (+${pts} MORALE)`, 'good');
+    return { ok: true, type: s.type, morale: pts };
+  };
+
+  // ---------------- strength and the occupier's hold on its war ----------------
+  // troops, divisions, nuclear arsenal, strategic placements, doctrine and morale, as one number
+  R.strength = function (n) {
+    if (!n || !n.alive) return 0;
+    let s = n.troops;
+    for (const at of G.S.attacks) if (!at.done) { if (at.from === n.id) s += at.troops * 0.8; else if (at.to === n.id) s += at.def; } // troops out on offensives, and committed defenders, still count
+    if (n.divs) for (const d of n.divs) s += MP.Div.power(d) * 0.5;
+    let nukes = 0; for (const w of ['Tactical', 'Hypersonic', 'ICBM', 'MIRV', 'Orbital']) if (n.research[w]) nukes++;
+    for (const si of n.st.silo) if (G.isActive(si)) s += 6000 + si.ready * 12000 * Math.min(1, nukes);
+    if (n.space) s += n.space.orbitals.length * 20000 + n.space.sats * 3000;
+    for (const f of n.st.fort) s += 2500 * f.level;
+    for (const m of n.st.mg) s += 1500 * m.level;
+    for (const d of n.st.drone) s += 4000 * d.level;
+    s *= G.mod(n, 'defendCost') * (n.morale == null ? 1 : 0.5 + 0.5 * n.morale);
+    return s;
+  };
+  R.evaluate = function () {
+    const S = G.S, r = S.resist, occ = S.nations[r.occ];
+    if (!occ || !occ.alive) return 0;
+    let enemy = 0;
+    const seen = new Set();
+    // each enemy counts by how much of its army is actually committed against the occupier
+    const commit = new Map();
+    for (const at of S.attacks) {
+      if (at.done || !at.to) continue;
+      if (at.to === occ.id) commit.set(at.from, (commit.get(at.from) || 0) + at.troops);
+      else if (at.from === occ.id) commit.set(at.to, (commit.get(at.to) || 0) + at.troops * 0.4);
+    }
+    for (const [e, tr] of commit) {
+      const en = S.nations[e];
+      if (!en || !en.alive || seen.has(e)) continue;
+      seen.add(e);
+      const w = U.clamp(tr / Math.max(1, 0.4 * (en.troops + tr)), 0.15, 1);
+      enemy += R.strength(en) * w;
+    }
+    const occStr = R.strength(occ) * (1 - Math.min(0.4, r.morale * 0.01)); // our sabotage wears on their grip
+    if (enemy <= 0) return 1;
+    return occStr / (occStr + enemy);
+  };
+
+  // ---------------- per tick ----------------
+  let acc = 0, evalAcc = 0;
+  R.tick = function (dt) {
+    const S = G.S, r = S.resist;
+    if (!r) return;
+    const W = World.W;
+    for (const g of r.groups) {
+      if (!g.alive) continue;
+      const dx = g.tx - g.x, dy = g.ty - g.y, L = Math.hypot(dx, dy);
+      g.moving = L > 0.3;
+      if (g.moving) { const sp = Math.min(L, SPEED * dt); g.x += dx / L * sp; g.y += dy / L * sp; }
+    }
+    acc += dt; evalAcc += dt;
+    if (acc < 1) return;
+    acc = 0;
+    let occ = S.nations[r.occ];
+    // the occupier fell to someone else: resist whoever now holds most of our homeland
+    if (!occ || !occ.alive) {
+      const cnt = new Map();
+      for (let t = 0; t < World.N; t += 5) if (S.home[t] === G.player().id && S.owner[t]) cnt.set(S.owner[t], (cnt.get(S.owner[t]) || 0) + 1);
+      let best = 0, bc = 0; for (const [o, c] of cnt) if (c > bc && S.nations[o].alive) { bc = c; best = o; }
+      if (!best) { R.rise(); return; }
+      r.occ = best; occ = S.nations[best];
+      MP.Game.wire('IMINT', `${occ.name} NOW HOLDS OUR HOMELAND — THE RESISTANCE TURNS ON THEM`, 'bad');
+    }
+    // detection: small occupiers notice partisans far more easily than big ones
+    const sizeF = U.clamp(Math.sqrt(6000 / Math.max(1, occ.tiles)), 0.35, 3);
+    for (const g of r.groups) {
+      if (!g.alive) continue;
+      // convoys within reach are robbed
+      for (let i = S.convoys.length - 1; i >= 0; i--) {
+        const cv = S.convoys[i];
+        if (cv.owner !== occ.id || cv.x == null || U.dist2(cv.x, cv.y, g.x, g.y) > 9) continue;
+        const loot = Math.round(700 + 400 * S.rng());
+        r.credits += loot; r.morale += 1; g.lastAct = S.t;
+        S.convoys.splice(i, 1);
+        MP.FX && MP.FX.floatText(g.x, g.y, '+' + loot, [255, 210, 31]);
+        MP.SFX.play('coin');
+      }
+      let p = 0.0035 * sizeF * (g.moving ? 1.6 : 1) * (S.t - g.lastAct < 20 ? 3 : 1);
+      if (occ.divs && occ.divs.some((d) => d.mode !== 'garrison' && U.dist2(d.x, d.y, g.x, g.y) < 144)) p *= 2;
+      if (MP.Emp && occ.st.mg.length && MP.Emp.mgAt(occ.id, g.x, g.y)) p *= 2;
+      if (S.rng() < p) {
+        g.alive = false;
+        MP.FX && MP.FX.burst(g.x, g.y, [255, 68, 51], 5);
+        MP.Game.wire('IMINT', 'A PARTISAN GROUP WAS FOUND AND DESTROYED', 'bad');
+      }
+    }
+    // the end of the road: no groups and no money for new ones
+    if (!r.groups.some((g) => g.alive) && r.credits < R.groupCost()) { MP.Game.endMatch('eliminated'); return; }
+    if (evalAcc >= 3) {
+      evalAcc = 0;
+      r.hold = R.evaluate();
+      if (r.hold <= 0.45) r.lowFor += 3; else r.lowFor = 0;
+      if (r.lowFor >= 3) R.rise();
+    }
+  };
+
+  // ---------------- rising: a second life on the old homeland ----------------
+  R.rise = function () {
+    const S = G.S, r = S.resist, p = G.player();
+    if (!r || !p) return;
+    const occ = S.nations[r.occ];
+    const tiles = [];
+    for (let t = 0; t < World.N; t++) if (S.home[t] === p.id && (S.owner[t] === r.occ || !S.owner[t]) && World.land[t]) tiles.push(t);
+    if (tiles.length < 20) return; // nothing to rise on yet
+    p.alive = true; p.spawned = true; p.resisting = false; p.surrendered = false; p.eliminatedBy = 0; p.earthLost = false;
+    p.risen = { occ: r.occ, at: S.t };
+    for (const t of tiles) G.setOwner(t, p.id, 20);
+    let cap = S.owner[r.oldCap] === p.id ? r.oldCap : -1;
+    if (cap < 0) { const ox = r.oldCap % World.W, oy = (r.oldCap / World.W) | 0; let bd = 1e18; for (const t of tiles) { const d = U.dist2(t % World.W, (t / World.W) | 0, ox, oy); if (d < bd) { bd = d; cap = t; } } }
+    G.setCapital(p, cap);
+    p.troops = 4000 + tiles.length * 4 + r.morale * 300;
+    p.credits += r.credits; p.morale = 1; p.capRuin = null; p.divs = []; p.divPlan = null;
+    if (occ && occ.alive) { p.wars.add(occ.id); occ.wars.add(p.id); }
+    S.resist = null;
+    MP.Game.wire('FLASH', `THE RESISTANCE RISES — ${p.name} RETURNS`, 'good');
+    MP.Game.notify('resist.rise', { text: `${occ ? occ.name : 'The occupier'} has lost its grip. We rise again — ${U.fmtInt(tiles.length)} tiles of our homeland are ours. Nations at war with them are far more willing to deal with us now.`, priority: 3 });
+    MP.SFX.play('milestone');
+    MP.Render.centerOn(p.capX, p.capY, 3);
+  };
+
+  R.serialize = function () { const r = G.S.resist; return r ? JSON.parse(JSON.stringify(r)) : null; };
 })();
 
 ;
@@ -9881,6 +10645,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       R.clampCam();
     }
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    if (S && R.view !== 'map') { flushTerritory(); if (R.view === 'orbit') drawOrbitView(); else drawMoonView(); return; }
     let shx = 0, shy = 0;
     if (R.shake > 0.1) { shx = U.R.range(-R.shake, R.shake); shy = U.R.range(-R.shake, R.shake); R.shake *= Math.pow(0.02, dtReal); }
     ctx.translate(shx, shy);
@@ -9899,6 +10664,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
         ctx.drawImage(terrCv, sx0, sy0, sx1 - sx0, sy1 - sy0, dx, dy, dw, dh);
       }
     }
+    if (S && S.winter) drawWinter(dtReal);
     // screen grid (tactical)
     drawGrid();
     if (!S) return;
@@ -10112,6 +10878,204 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     }
   }
 
+  // ---------------- nuclear winter: grey ash over the map ----------------
+  const flakes = [];
+  function drawWinter(dt) {
+    ctx.fillStyle = 'rgba(205,218,236,0.16)'; ctx.fillRect(-20, -20, VW + 40, VH + 40);
+    if (!flakes.length) for (let i = 0; i < 140; i++) flakes.push([Math.random() * VW, Math.random() * VH, 0.4 + Math.random() * 1.2, Math.random() * 6]);
+    ctx.fillStyle = 'rgba(235,240,248,0.75)';
+    for (const f of flakes) {
+      f[1] += (14 + f[2] * 18) * dt; f[0] += Math.sin(timeNow * 0.7 + f[3]) * 10 * dt;
+      if (f[1] > VH + 4) { f[1] = -4; f[0] = Math.random() * VW; }
+      ctx.fillRect(f[0], f[1], f[2] + 0.6, f[2] + 0.6);
+    }
+  }
+
+  // ---------------- space views: ORBIT (Earth, satellites, orbital weapons) and the MOON ----------------
+  R.view = 'map';
+  R.setView = function (v) {
+    if (R.view === v) return;
+    R.view = v;
+    MP.SFX && MP.SFX.play('toggle');
+    MP.HUD && MP.HUD.syncView && MP.HUD.syncView();
+  };
+  const stars = [];
+  function starfield() {
+    ctx.fillStyle = '#02030a'; ctx.fillRect(0, 0, VW, VH);
+    if (!stars.length) for (let i = 0; i < 260; i++) stars.push([Math.random(), Math.random(), Math.random() * 1.4 + 0.2, Math.random() * 6]);
+    for (const s of stars) { ctx.fillStyle = `rgba(230,235,255,${0.25 + 0.5 * Math.abs(Math.sin(timeNow * 0.6 + s[3]))})`; ctx.fillRect(s[0] * VW, s[1] * VH, s[2], s[2]); }
+  }
+  R.orbitGeo = function () { return { cx: VW * 0.42, cy: VH * 0.52, Rg: Math.min(VW, VH) * 0.3, mx: VW * 0.73, my: VH * 0.44, mr: Math.min(VW, VH) * 0.085 }; };
+  let orbitLon = null;
+  function globeLon0() { const p = G.player(); if (orbitLon == null) orbitLon = p && p.capital >= 0 ? World.toLonLat(p.capX, p.capY)[0] : 0; return orbitLon + timeNow * 3; }
+  // where a map point appears on the globe (null on the far side)
+  function globePt(wx, wy, g, lon0) {
+    const [lon] = World.toLonLat(wx, wy);
+    let rel = ((lon - lon0) % 360 + 540) % 360 - 180;
+    if (Math.abs(rel) > 90) return null;
+    return [g.cx + g.Rg * Math.sin(rel * Math.PI / 180), g.cy - g.Rg + (wy / World.H) * 2 * g.Rg];
+  }
+  function drawGlobe(cx, cy, Rg, lon0, withTerritory) {
+    ctx.save();
+    ctx.beginPath(); ctx.arc(cx, cy, Rg, 0, 7); ctx.clip();
+    ctx.fillStyle = '#0b2340'; ctx.fillRect(cx - Rg, cy - Rg, Rg * 2, Rg * 2);
+    const N = 64, W = World.W;
+    ctx.imageSmoothingEnabled = true;
+    for (let k = 0; k < N; k++) {
+      const a1 = -90 + 180 * k / N, a2 = a1 + 180 / N;
+      const x1 = cx + Rg * Math.sin(a1 * Math.PI / 180), x2 = cx + Rg * Math.sin(a2 * Math.PI / 180);
+      let L = ((lon0 + a1) % 360 + 540) % 360 - 180;
+      let sx = (L + 180) / 360 * W, sw = (180 / N) / 360 * W;
+      const dw = Math.max(0.6, x2 - x1 + 0.6);
+      const part = (src, from, width, dxOff, dwPart) => ctx.drawImage(src, from, 0, width, World.H, x1 + dxOff, cy - Rg, dwPart, Rg * 2);
+      for (const src of withTerritory ? [terrainCv, terrCv] : [terrainCv]) {
+        if (sx + sw <= W) part(src, sx, sw, 0, dw);
+        else { const w1 = W - sx; part(src, sx, w1, 0, dw * w1 / sw); part(src, 0, sw - w1, dw * w1 / sw, dw * (sw - w1) / sw); }
+      }
+    }
+    if (G.S && G.S.winter) { ctx.fillStyle = 'rgba(210,222,240,0.28)'; ctx.fillRect(cx - Rg, cy - Rg, Rg * 2, Rg * 2); }
+    const sh = ctx.createRadialGradient(cx - Rg * 0.35, cy - Rg * 0.35, Rg * 0.1, cx, cy, Rg);
+    sh.addColorStop(0, 'rgba(255,255,255,0.10)'); sh.addColorStop(0.55, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,10,0.7)');
+    ctx.fillStyle = sh; ctx.fillRect(cx - Rg, cy - Rg, Rg * 2, Rg * 2);
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(120,180,255,0.35)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(cx, cy, Rg + 2.5, 0, 7); ctx.stroke();
+  }
+  function drawOrbitView() {
+    const S = G.S, p = G.player(), g = R.orbitGeo(), lon0 = globeLon0();
+    starfield();
+    drawGlobe(g.cx, g.cy, g.Rg, lon0, true);
+    // satellites on tilted orbits; those behind Earth are hidden by it
+    for (const n of S.nations) {
+      if (!n || !n.space || !n.space.sats) continue;
+      const col = p && n.id === p.id ? '#ffd21f' : U.rgb(n.color);
+      for (let k = 0; k < Math.min(12, n.space.sats); k++) {
+        const tilt = ((n.id * 0.7 + k * 1.3) % 3.14) - 1.57, a = timeNow * (0.3 + 0.04 * k) + n.id + k * 2.1;
+        const ex = Math.cos(a) * g.Rg * 1.38, ey = Math.sin(a) * g.Rg * 0.3;
+        const x = g.cx + ex * Math.cos(tilt * 0.4) - ey * Math.sin(tilt * 0.4), y = g.cy + ex * Math.sin(tilt * 0.4) + ey * Math.cos(tilt * 0.4);
+        if (Math.sin(a) < 0 && U.dist2(x, y, g.cx, g.cy) < g.Rg * g.Rg) continue;
+        MP.Icons.drawGlyph(ctx, 'satellite', x - 7, y - 7, 14, col);
+      }
+    }
+    // orbital weapons on their ring; an aligning one shows its countdown
+    ctx.font = `bold 10px ${MP.FONT_MONO}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    for (const n of S.nations) {
+      if (!n || !n.space || !n.space.orbitals.length) continue;
+      const mine = p && n.id === p.id;
+      for (const o of n.space.orbitals) {
+        let rel = ((MP.Space.orbLon(o) - lon0) % 360 + 540) % 360 - 180;
+        const x = g.cx + g.Rg * 1.16 * Math.sin(rel * Math.PI / 180), y = g.cy - g.Rg * 0.18 * Math.cos(rel * Math.PI / 180);
+        if (Math.abs(rel) > 90 && U.dist2(x, y, g.cx, g.cy) < g.Rg * g.Rg) continue;
+        ctx.fillStyle = mine ? '#ff4433' : 'rgba(255,90,60,0.8)';
+        ctx.beginPath(); ctx.moveTo(x, y - 6); ctx.lineTo(x + 5, y); ctx.lineTo(x, y + 6); ctx.lineTo(x - 5, y); ctx.closePath(); ctx.fill();
+        if (o.aim) {
+          ctx.fillStyle = (timeNow * 4 | 0) % 2 ? '#ffd21f' : '#ff4433';
+          ctx.fillText('ALIGNING ' + Math.max(0, Math.ceil(o.aim.at - S.t)) + 's', x, y - 8);
+          const tp = globePt(o.aim.x, o.aim.y, g, lon0);
+          if (tp) { ctx.strokeStyle = 'rgba(255,68,51,0.6)'; ctx.setLineDash([3, 4]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(tp[0], tp[1]); ctx.stroke(); ctx.setLineDash([]); }
+        }
+      }
+    }
+    // rockets: up to orbit, out to the Moon, back down to a pad
+    for (const r of (S.rockets || [])) {
+      const f = U.clamp((S.t - r.t0) / r.T, 0, 1), base = globePt(r.x, r.y, g, lon0) || [g.cx, g.cy - g.Rg];
+      let x, y;
+      if (r.stage === 'up' && r.kind === 'expedition') { x = base[0] + (g.mx - base[0]) * f; y = base[1] + (g.my - base[1]) * f - Math.sin(f * Math.PI) * 60; }
+      else { const dx = base[0] - g.cx, dy = base[1] - g.cy, L = Math.hypot(dx, dy) || 1, k = r.stage === 'up' ? f : 1 - f; x = base[0] + dx / L * g.Rg * 0.45 * k; y = base[1] + dy / L * g.Rg * 0.45 * k; }
+      ctx.fillStyle = '#ece6cf'; ctx.beginPath(); ctx.arc(x, y, 2.5, 0, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(255,170,60,0.8)'; ctx.beginPath(); ctx.arc(x, y + 4, 1.8, 0, 7); ctx.fill();
+    }
+    // the Moon
+    drawMoonDisk(g.mx, g.my, g.mr, false);
+    ctx.fillStyle = '#c9c4b2'; ctx.font = `bold 11px ${MP.FONT_MONO}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.fillText('THE MOON — CLICK TO GO THERE', g.mx, g.my + g.mr + 6);
+    viewTitle('ORBIT', p && p.space ? `YOUR SATELLITES ${p.space.sats} · ORBITAL WEAPONS ${p.space.orbitals.length} · CLICK EARTH FOR THE MAP` : 'CLICK EARTH FOR THE MAP · B OPENS THE SPACE PROGRAM');
+  }
+  function viewTitle(t, sub) {
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.fillStyle = '#ffd21f'; ctx.font = `800 22px ${MP.FONT_HEAD || 'sans-serif'}`; ctx.fillText(t, VW / 2, 74);
+    ctx.fillStyle = '#8d8670'; ctx.font = `11px ${MP.FONT_MONO}`; ctx.fillText(sub, VW / 2, 100);
+  }
+  // the Moon's sector map, cached as a small image (re-drawn when ownership changes)
+  let moonCv = null, moonVer = -1;
+  function moonImage() {
+    const M = MP.Space.Moon.get(), S = G.S;
+    if (moonCv && moonVer === M.ver) return moonCv;
+    const GR = M.GR;
+    if (!moonCv) { moonCv = document.createElement('canvas'); moonCv.width = GR; moonCv.height = GR; }
+    const c = moonCv.getContext('2d'), img = c.createImageData(GR, GR), d = img.data;
+    for (let y = 0; y < GR; y++) for (let x = 0; x < GR; x++) {
+      const i = x + y * GR, sid = M.grid[i], o = i * 4;
+      if (sid < 0) { d[o + 3] = 0; continue; }
+      const nz = (Math.sin(x * 0.9) * Math.cos(y * 0.7) + Math.sin(x * 0.23 + y * 0.31) * 1.6 + Math.cos(x * 0.071 - y * 0.113) * 2.2);
+      let g0 = 150 + nz * 9 + (sid % 3) * 6;
+      const s = M.sectors[sid];
+      let r = g0, gg = g0, b = g0 - 6;
+      if (s.owner && S.nations[s.owner]) { const col = S.nations[s.owner].color; r = r * 0.45 + col[0] * 0.55; gg = gg * 0.45 + col[1] * 0.55; b = b * 0.45 + col[2] * 0.55; }
+      const edge = (x + 1 < GR && M.grid[i + 1] >= 0 && M.grid[i + 1] !== sid) || (y + 1 < GR && M.grid[i + GR] >= 0 && M.grid[i + GR] !== sid);
+      if (edge) { r *= 0.45; gg *= 0.45; b *= 0.45; }
+      d[o] = r; d[o + 1] = gg; d[o + 2] = b; d[o + 3] = 255;
+    }
+    c.putImageData(img, 0, 0);
+    moonVer = M.ver;
+    return moonCv;
+  }
+  function drawMoonDisk(cx, cy, Rm, shade) {
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.beginPath(); ctx.arc(cx, cy, Rm, 0, 7); ctx.clip();
+    ctx.fillStyle = '#5c5a55'; ctx.fillRect(cx - Rm, cy - Rm, Rm * 2, Rm * 2);
+    ctx.drawImage(moonImage(), cx - Rm, cy - Rm, Rm * 2, Rm * 2);
+    const sh = ctx.createRadialGradient(cx - Rm * 0.3, cy - Rm * 0.3, Rm * 0.1, cx, cy, Rm);
+    sh.addColorStop(0, 'rgba(255,255,255,0.08)'); sh.addColorStop(0.6, 'rgba(0,0,0,0)'); sh.addColorStop(1, `rgba(0,0,0,${shade === false ? 0.6 : 0.45})`);
+    ctx.fillStyle = sh; ctx.fillRect(cx - Rm, cy - Rm, Rm * 2, Rm * 2);
+    ctx.restore();
+  }
+  R.moonGeo = function () { return { cx: VW * 0.44, cy: VH * 0.53, Rm: Math.min(VW, VH) * 0.33, ex: VW * 0.75, ey: VH * 0.72, er: Math.min(VW, VH) * 0.06 }; };
+  R.moonHit = function (sx, sy) {
+    const g = R.moonGeo(), M = MP.Space.Moon.get();
+    const x = (sx - g.cx) / g.Rm, y = (sy - g.cy) / g.Rm;
+    if (x * x + y * y > 1) return -1;
+    const gx = Math.floor((x + 1) / 2 * M.GR), gy = Math.floor((y + 1) / 2 * M.GR);
+    return gx >= 0 && gy >= 0 && gx < M.GR && gy < M.GR ? M.grid[gx + gy * M.GR] : -1;
+  };
+  function drawMoonView() {
+    const S = G.S, p = G.player(), g = R.moonGeo(), M = MP.Space.Moon.get(), H = MP.HUD;
+    starfield();
+    drawGlobe(g.ex, g.ey, g.er, globeLon0(), false);
+    ctx.fillStyle = '#8fb6e8'; ctx.font = `bold 10px ${MP.FONT_MONO}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.fillText('EARTH — CLICK TO RETURN', g.ex, g.ey + g.er + 6);
+    drawMoonDisk(g.cx, g.cy, g.Rm, true);
+    const sel = H ? H.moonSel : -1;
+    const at = (s) => [g.cx + s.cx * g.Rm, g.cy + s.cy * g.Rm];
+    // battles
+    for (const a of M.attacks) {
+      const d = M.sectors[a.to], [tx, ty] = at(d);
+      const [fx, fy] = a.src >= 0 ? at(M.sectors[a.src]) : [g.ex, g.ey];
+      planArrow(fx, fy, tx, ty, p && a.from === p.id ? 'rgba(255,210,31,0.9)' : 'rgba(255,68,51,0.85)', 3);
+      ctx.fillStyle = '#ece6cf'; ctx.font = `bold 10px ${MP.FONT_MONO}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText(U.fmtK(a.troops), (fx + tx) / 2, (fy + ty) / 2 - 4);
+    }
+    if (sel >= 0 && M.sectors[sel]) { const s = M.sectors[sel], [x, y] = at(s); ctx.strokeStyle = 'rgba(255,210,31,0.35)'; ctx.setLineDash([3, 5]); ctx.lineWidth = 1; for (const j of s.adj) { const [x2, y2] = at(M.sectors[j]); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x2, y2); ctx.stroke(); } ctx.setLineDash([]); }
+    ctx.textAlign = 'center';
+    for (const s of M.sectors) {
+      const [x, y] = at(s), n = s.owner ? S.nations[s.owner] : null;
+      if (sel === s.i) { ctx.strokeStyle = '#ffd21f'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 22 + Math.sin(timeNow * 5) * 2, 0, 7); ctx.stroke(); }
+      ctx.fillStyle = 'rgba(10,10,8,0.65)'; ctx.font = `9px ${MP.FONT_MONO}`; ctx.textBaseline = 'top';
+      const nm = s.name.toUpperCase(); const nw = ctx.measureText(nm).width; ctx.fillRect(x - nw / 2 - 2, y + 9, nw + 4, 11);
+      ctx.fillStyle = '#d8d2bc'; ctx.fillText(nm, x, y + 10);
+      if (!n) continue;
+      const fl = MP.Flags.canvas(n.flag, 60, 40);
+      ctx.strokeStyle = '#d8d2bc'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(x - 10, y + 6); ctx.lineTo(x - 10, y - 22); ctx.stroke();
+      ctx.drawImage(fl, x - 9, y - 22, 22, 14);
+      if (s.capital) MP.Icons.drawGlyph(ctx, 'capital', x + 14, y - 24, 12, '#ffd21f');
+      ctx.fillStyle = 'rgba(10,10,8,0.85)'; const tl = U.fmtK(s.troops); ctx.font = `bold 10px ${MP.FONT_MONO}`; const tw = ctx.measureText(tl).width; ctx.fillRect(x - tw / 2 - 3, y - 6, tw + 6, 13);
+      ctx.fillStyle = p && n.id === p.id ? '#ffd21f' : '#ece6cf'; ctx.textBaseline = 'middle'; ctx.fillText(tl, x, y + 0.5);
+      const icons = []; if (s.b.habitat) icons.push('city'); if (s.b.mine) icons.push('enrich'); if (s.b.fort) icons.push('fort'); if (s.b.pad) icons.push('pad');
+      icons.forEach((ic, k) => MP.Icons.drawGlyph(ctx, ic, x - icons.length * 6 + k * 12, y + 22, 11, '#ece6cf'));
+    }
+    const mine = p ? MP.Space.Moon.presence(p) : 0;
+    viewTitle(S.lunar ? 'THE MOON — THE LAST WAR' : 'THE MOON', mine ? `YOU HOLD ${mine} SECTOR${mine > 1 ? 'S' : ''}${MP.Space.Moon.hasCapital(p) ? ' · LUNAR CAPITAL STANDS' : ' · NO LUNAR CAPITAL YET'} · CLICK A SECTOR` : 'SEND AN EXPEDITION FROM A SPACE STATION TO PLANT YOUR FLAG · CLICK A SECTOR');
+  }
+
   // MG cones of fire (own MGs faintly, hovered or firing ones clearly) and tracers; drone swarms, bursts and zones
   function coneFill(cx, cy, R, aim, half, fill, stroke) {
     const [sx, sy] = R2s(cx, cy);
@@ -10135,9 +11099,10 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       const R0 = E.mgRange(s);
       if (!onScreen(s.x, s.y, R0 * cam.z + 10)) continue;
       const mine = p && s.owner === p.id, firing = s.fireUntil > S.t, hovered = R.hoverStruct === s;
-      if (!(mine && cam.z > 1.2) && !firing && !hovered) continue;
+      const showAll = mine && H && H.coverage;
+      if (!(mine && (cam.z > 1.2 || showAll)) && !firing && !hovered) continue;
       const col = S.nations[s.owner].color;
-      coneFill(s.x + 0.5, s.y + 0.5, R0, s.aim, E.mgHalf(s), firing ? 'rgba(255,90,40,0.12)' : `rgba(${col[0]},${col[1]},${col[2]},${hovered ? 0.14 : 0.06})`, hovered || firing ? 'rgba(255,240,200,0.55)' : null);
+      coneFill(s.x + 0.5, s.y + 0.5, R0, s.aim, E.mgHalf(s), firing ? 'rgba(255,90,40,0.12)' : showAll ? 'rgba(255,210,31,0.13)' : `rgba(${col[0]},${col[1]},${col[2]},${hovered ? 0.14 : 0.06})`, hovered || firing || showAll ? 'rgba(255,240,200,0.6)' : null);
       if (firing && s.fireAt) {
         const [sx, sy] = R.w2s(s.x + 0.5, s.y + 0.5);
         for (let k = 0; k < 3; k++) {
@@ -10150,7 +11115,60 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
         if ((timeNow * 14 | 0) % 2) { ctx.fillStyle = 'rgba(255,220,120,0.9)'; ctx.beginPath(); ctx.arc(sx + Math.cos(s.aim) * 6, sy + Math.sin(s.aim) * 6, 3, 0, 7); ctx.fill(); }
       }
     }
-    // degraded zones after a drone burst
+    // V: our drone hubs' support zone and launch range
+    if (p && H && H.coverage) for (const s of p.st.drone) {
+      if (s.build > 0) continue;
+      const [sx, sy] = R.w2s(s.x + 0.5, s.y + 0.5);
+      ctx.strokeStyle = 'rgba(255,210,31,0.45)'; ctx.setLineDash([4, 6]); ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(sx, sy, E.hubZone(s) * cam.z, 0, 7); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,120,60,0.6)'; ctx.beginPath(); ctx.arc(sx, sy, E.hubTrigger(s) * cam.z, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    }
+    // satellites: priority targets with the best odds, while aiming a weapon (or with V)
+    if (p && p.space && p.space.sats && MP.Space && H && ((H.mode && H.mode.kind === 'weapon') || H.coverage)) {
+      const tg = MP.Space.priorityTargets(p, H.mode && H.mode.kind === 'weapon' ? H.mode.w : 'ICBM');
+      ctx.font = `bold 10px ${MP.FONT_MONO}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      for (const t of tg) {
+        if (!onScreen(t.x, t.y, 20)) continue;
+        const [sx, sy] = R.w2s(t.x, t.y), good = t.odds > 0.6, col = good ? '#7dff5a' : t.odds > 0.3 ? '#ffd21f' : '#ff7a50';
+        ctx.strokeStyle = col; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(sx, sy, 9, 0, 7); ctx.moveTo(sx - 14, sy); ctx.lineTo(sx - 5, sy); ctx.moveTo(sx + 5, sy); ctx.lineTo(sx + 14, sy); ctx.moveTo(sx, sy - 14); ctx.lineTo(sx, sy - 5); ctx.moveTo(sx, sy + 5); ctx.lineTo(sx, sy + 14); ctx.stroke();
+        ctx.fillStyle = 'rgba(10,10,8,0.85)'; const lab = '◆ ' + Math.round(t.odds * 100) + '%'; const tw = ctx.measureText(lab).width; ctx.fillRect(sx - tw / 2 - 3, sy - 28, tw + 6, 13);
+        ctx.fillStyle = col; ctx.fillText(lab, sx, sy - 16);
+      }
+    }
+    // remnants of nations that fell in the nuclear winter: rebuild them for half price
+    if (S.remnants && S.remnants.size && cam.z > 1.1) for (const r of S.remnants.values()) {
+      if (!onScreen(r.x, r.y)) continue;
+      const [sx, sy] = R.w2s(r.x + 0.5, r.y + 0.5), sz = U.clamp(cam.z * 3.2, 9, 20);
+      const glyph = { mg: 'mg', drone: 'dronehub', station: 'rocket', pad: 'pad' }[r.type] || (C.BUILD[r.type] ? C.BUILD[r.type].icon : 'fort');
+      ctx.globalAlpha = 0.5; MP.Icons.drawGlyph(ctx, glyph, sx - sz / 2, sy - sz / 2, sz, '#9a9488'); ctx.globalAlpha = 1;
+      ctx.strokeStyle = 'rgba(154,148,136,0.6)'; ctx.setLineDash([2, 3]); ctx.lineWidth = 1; ctx.strokeRect(sx - sz / 2 - 2, sy - sz / 2 - 2, sz + 4, sz + 4); ctx.setLineDash([]);
+    }
+    // rockets leaving (and boosters returning to) the ground
+    if (S.rockets) for (const r of S.rockets) {
+      const f = (S.t - r.t0) / r.T;
+      let wx = r.x, wy = r.y, lift;
+      if (r.stage === 'up') { if (f > 0.5) continue; lift = f / 0.5; }
+      else { const pad = S.structs.find((s) => s.id === r.pad); if (!pad || f < 0.5) continue; wx = pad.x + 0.5; wy = pad.y + 0.5; lift = 1 - (f - 0.5) / 0.5; }
+      if (!onScreen(wx, wy, 200)) continue;
+      const [sx, sy0] = R.w2s(wx, wy), sy = sy0 - lift * lift * 260;
+      const g2 = ctx.createLinearGradient(sx, sy, sx, sy + 40); g2.addColorStop(0, 'rgba(255,220,120,0.9)'); g2.addColorStop(1, 'rgba(255,120,40,0)');
+      ctx.fillStyle = g2; ctx.beginPath(); ctx.moveTo(sx - 3, sy + 6); ctx.lineTo(sx + 3, sy + 6); ctx.lineTo(sx, sy + 40); ctx.fill();
+      ctx.fillStyle = '#ece6cf'; ctx.beginPath(); ctx.moveTo(sx, sy - 9); ctx.lineTo(sx + 3, sy - 2); ctx.lineTo(sx + 3, sy + 6); ctx.lineTo(sx - 3, sy + 6); ctx.lineTo(sx - 3, sy - 2); ctx.closePath(); ctx.fill();
+    }
+    // the Resistance: our partisan groups (to everyone else, they are specks in the grass)
+    if (S.resist && p) {
+      const sel = H && H.resSel;
+      for (const g of S.resist.groups) {
+        if (!g.alive || !onScreen(g.x, g.y, 20)) continue;
+        const [sx, sy] = R.w2s(g.x, g.y);
+        if (g.moving) { const [tx, ty] = R.w2s(g.tx, g.ty); ctx.strokeStyle = 'rgba(255,210,31,0.45)'; ctx.setLineDash([3, 4]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(tx, ty); ctx.stroke(); ctx.setLineDash([]); }
+        ctx.fillStyle = 'rgba(10,10,8,0.85)'; ctx.beginPath(); ctx.arc(sx, sy, 8, 0, 7); ctx.fill();
+        ctx.strokeStyle = sel === g.id ? '#ffd21f' : 'rgba(255,210,31,0.6)'; ctx.lineWidth = sel === g.id ? 2.2 : 1.2; ctx.stroke();
+        MP.Icons.drawGlyph(ctx, 'troops', sx - 5.5, sy - 5.5, 11, '#ffd21f');
+        g._sx = sx; g._sy = sy;
+      }
+    }
     if (S.droneZones) for (const z of S.droneZones) {
       if (!onScreen(z.x, z.y, z.r * cam.z)) continue;
       const [sx, sy] = R.w2s(z.x, z.y), life = U.clamp((z.until - S.t) / C.DRONE.debuff, 0, 1);
@@ -10197,7 +11215,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       const n = S.nations[s.owner];
       const size = Math.round(base * (s.type === 'city' ? 1.05 : 0.92));
       const [sx, sy] = R.w2s(s.x + 0.5, s.y + 0.5);
-      const glyph = { city: 'city', port: 'port', factory: 'factory', hub: 'hub', enrich: 'enrich', fort: 'fort', silo: 'silo', radar: 'radar', sam: 'sam', abm: 'abm', laser: 'laser', aegis: 'aegis', mg: 'mg', drone: 'dronehub' }[s.type];
+      const glyph = { city: 'city', port: 'port', factory: 'factory', hub: 'hub', enrich: 'enrich', fort: 'fort', silo: 'silo', radar: 'radar', sam: 'sam', abm: 'abm', laser: 'laser', aegis: 'aegis', mg: 'mg', drone: 'dronehub', station: 'rocket', pad: 'pad' }[s.type];
       const spr = MP.Icons.sprite(glyph, n.color, Math.max(12, Math.round(size * DPR)));
       ctx.globalAlpha = s.build > 0 ? 0.55 : (s.disabledUntil > S.t ? 0.4 + 0.3 * Math.sin(timeNow * 20) : 1);
       ctx.drawImage(spr, sx - size / 2, sy - size / 2, size, size);
@@ -10984,6 +12002,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
           <button class="btn sm" data-sp="4">4×</button>
         </div>
         <button class="btn sm" id="h-save" title="Save match">SAVE</button>
+        <button class="btn sm" id="h-spacebtn" title="Space program, orbit and the Moon (B)">🛰 SPACE</button>
         <button class="btn sm" id="h-fs" title="Toggle fullscreen">⛶</button>
       </div>
     </div>
@@ -10996,6 +12015,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     </div>
 
     <div class="hud-bl">
+      <div id="h-resist" class="panel resist brk" style="display:none"></div>
       <div id="h-divs" class="panel divs brk" style="display:none"></div>
       <div id="advisor-hud" class="panel brk"></div>
       <div class="panel wire brk"><div class="ph"><span class="t">WIRE // ALL SOURCES</span></div><div id="h-wire"></div></div>
@@ -11017,6 +12037,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       </div>
     </div>
 
+    <div class="panel space-panel brk" id="h-space" style="display:none"></div>
     <div class="hud-r">
       <div class="panel dock brk" id="h-dock"></div>
       <div class="panel minimap brk"><canvas id="h-mini" width="240" height="114"></canvas></div>
@@ -11025,6 +12046,8 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     <div class="hud-tc">
       <div class="banner" id="h-banner" style="display:none"><span id="h-banner-t"></span><button class="x" id="h-banner-x">✕</button></div>
       <div class="capalert" id="h-capalert" style="display:none"></div>
+      <div class="winter-chip" id="h-winter" style="display:none"></div>
+      <div class="viewbar" id="h-viewbar" style="display:none"><button class="btn sm" data-view="map">◀ MAP</button><button class="btn sm" data-view="orbit">ORBIT</button><button class="btn sm" data-view="moon">MOON</button></div>
       <div class="morale-chip" id="h-morale-wrap" style="display:none" title="Morale: a missile on your capital shakes the nation. Low morale slows recruiting, makes your attacks cost more and your land easier to take. It recovers while the capital stands."><b id="h-morale">100%</b></div>
       <div id="h-toasts"></div>
     </div>
@@ -11036,7 +12059,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     const q = (id) => document.getElementById(id);
     ['h-defcon', 'h-date', 'h-match', 'h-alive', 'h-clock', 'h-clockface', 'h-peace', 'h-peace-wrap', 'h-peace-ico', 'h-landbar', 'h-landpct', 'h-coord', 'h-terrain', 'h-pips', 'h-ro-nation',
       'h-lb-rows', 'h-att-rows', 'h-att-count', 'h-wire', 'h-offers', 'h-build', 'h-grow', 'h-troops', 'h-cap', 'h-troopbar', 'h-ratio-pct', 'h-send', 'h-income', 'h-credits',
-      'h-tiles', 'h-uranium', 'h-ubar', 'h-dock', 'h-banner', 'h-banner-t', 'h-toasts', 'h-radial', 'h-tip', 'h-council', 'h-pause', 'h-effects', 'h-speed', 'h-mini', 'h-front', 'h-divs', 'h-capalert', 'h-morale', 'h-morale-wrap'].forEach((id) => { els[id] = q(id); });
+      'h-tiles', 'h-uranium', 'h-ubar', 'h-dock', 'h-banner', 'h-banner-t', 'h-toasts', 'h-radial', 'h-tip', 'h-council', 'h-pause', 'h-effects', 'h-speed', 'h-mini', 'h-front', 'h-divs', 'h-capalert', 'h-morale', 'h-morale-wrap', 'h-winter', 'h-viewbar', 'h-resist', 'h-space'].forEach((id) => { els[id] = q(id); });
     // hourglass icon (inline SVG — glyph set has none)
     root.querySelector('.st-row2 .chip').innerHTML = `<svg class="ico" viewBox="0 0 16 16"><path d="M4 2h8v2.5L9.3 8 12 11.5V14H4v-2.5L6.7 8 4 4.5z" fill="none" stroke="#ece6cf" stroke-width="1.4"/><path d="M6 12.5h4L8 10z" fill="#ffd21f"/></svg><b id="h-match">40:00</b>`;
     els['h-match'] = q('h-match');
@@ -11092,6 +12115,8 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
   };
   const BUILD_DESC = {
     city: 'Raises your troop cap by 25k per level. Convoys stop here.',
+    station: 'Needs the Space Program (SPACE panel, B). Assembles a rocket every ' + C.SPACE.rocketBuild + ' s (faster per level): satellites, orbital weapons that wait in orbit, and expeditions to the Moon.',
+    pad: 'Needs the Space Program. Catches returning boosters: a re-entry rocket parked here makes the next launch 50% cheaper. Holds one rocket per level.',
     mg: 'Place it, then aim its cone of fire (it never turns). Enemies invading through the cone advance 15% slower, lose 25% more troops, and what they take stays fresh 2× longer; 30 s of continuous fire makes dug-in enemy ground fresh. Shoots down drone swarms. Upgrades (max 3): cone 20% longer and wider, +5% slow and losses each.',
     drone: 'Drone divisions within ' + C.DRONE.zone + ' tiles get swarms refilled 50% faster, twice the drone bonus and 25% more reach (stacks). When the enemy front or enemy divisions come within ' + C.DRONE.trigger + ' tiles it launches a swarm that bursts over a ' + C.DRONE.aoe + '-tile area for 2 s: enemies there take 25% losses and are slowed, bleed and shaken for 10 s. Each level: +1 swarm, +5 tiles burst, +10 tiles range. Click it to set targets.',
     port: 'Coastal only. Sends trade ships to friendly ports and builds warships. Convoys stop here.',
@@ -11141,7 +12166,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     cv.addEventListener('auxclick', (e) => { if (e.button === 1) e.preventDefault(); });
     window.addEventListener('mousemove', (e) => {
       if (down && (Math.abs(e.clientX - down.x) > 4 || Math.abs(e.clientY - down.y) > 4)) dragging = true;
-      if (down && dragging) { MP.Render.pan(e.movementX, e.movementY); }
+      if (down && dragging && MP.Render.view === 'map') { MP.Render.pan(e.movementX, e.movementY); }
       if (e.target === cv) HUD.updateHover(e.clientX, e.clientY);
     });
     window.addEventListener('mouseup', (e) => {
@@ -11150,7 +12175,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     });
     cv.addEventListener('wheel', (e) => {
       e.preventDefault();
-      MP.Render.zoomAt(e.clientX, e.clientY, Math.pow(1.0015, -e.deltaY));
+      if (MP.Render.view === 'map') MP.Render.zoomAt(e.clientX, e.clientY, Math.pow(1.0015, -e.deltaY));
     }, { passive: false });
     // touch: one-finger pan, pinch zoom, tap = click
     let touches = null;
@@ -11181,6 +12206,8 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     document.getElementById('h-resign').addEventListener('click', () => HUD.confirm('Resign the match?', 'Your nation will surrender.', () => MP.Game.resign()));
     document.getElementById('h-settings').addEventListener('click', () => MP.Menu.openSettings(true));
     document.getElementById('h-save').addEventListener('click', () => MP.Game.save(false));
+    document.getElementById('h-spacebtn').addEventListener('click', () => HUD.toggleSpace());
+    document.getElementById('h-viewbar').addEventListener('click', (e) => { const b = e.target.closest('[data-view]'); if (b) MP.Render.setView(b.dataset.view); });
     document.getElementById('h-fs').addEventListener('click', () => MP.toggleFullscreen());
     document.getElementById('h-banner-x').addEventListener('click', () => HUD.clearMode());
     els['h-speed'].addEventListener('click', (e) => {
@@ -11212,6 +12239,8 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     const S = G.S;
     if (k === 'Escape') {
       if (HUD.clearDivSel()) return;
+      if (MP.Render.view !== 'map') { MP.Render.setView('map'); return; }
+      if (HUD.resSel) { HUD.resSel = null; return; }
       if (HUD.mode || MP.Render.selectedShip) { HUD.clearMode(); MP.Render.selectedShip = null; return; }
       if (els['h-radial'].style.display !== 'none') { HUD.closeRadial(); return; }
       if (document.querySelector('.modal-wrap')) return;
@@ -11224,6 +12253,8 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     if (up === 'R') { HUD.dispatchDiv('arm'); return; }
     if (up === 'F') { HUD.dispatchDiv('inf'); return; }
     if (up === 'X') { HUD.executePlan(); return; }
+    if (up === 'V') { HUD.coverage = !HUD.coverage; MP.SFX.play('toggle'); HUD.toast(HUD.coverage ? 'Showing where every MG placement aims and your drone hubs reach (V to hide)' : 'Coverage overlay hidden', 'info'); return; }
+    if (up === 'B') { HUD.toggleSpace(); return; }
     for (const t of C.BUILD_ORDER.concat(C.DEFENSE_ORDER)) if (C.BUILD[t].key === up) { HUD.setBuildMode(t); return; }
     for (const w of C.WEAPON_ORDER) if (C.WEAPON[w].key === up) { HUD.weaponClick(w); return; }
     if (k === '+' || k === '=') { HUD.ratio = Math.min(1, HUD.ratio + 0.05); HUD.syncRatio(); }
@@ -11260,7 +12291,10 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       if (S.owner[H.t]) MP.Render.ping(H.x, H.y, S.nations[S.owner[H.t]].color);
       return;
     }
+    if (MP.Render.view === 'moon') { HUD.moonClick(e); return; }
+    if (MP.Render.view === 'orbit') { HUD.orbitClick(e); return; }
     if (S.phase === 'spawn') { MP.Game.playerSpawn(H.t, e.shiftKey); return; }
+    if (S.resist) { HUD.resistClick(e); return; }
     if (!p.alive) return;
     const mode = HUD.mode;
     if (mode && mode.kind === 'build' && mode.type === 'mg') {
@@ -11574,6 +12608,138 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       <div class="ni-list"><span>Arsenal</span>${research.length ? research.join(' · ') : '<i class="dim">none known</i>'}</div>
       <div class="ni-list"><span>Allies</span>${allies.length ? allies.map((a) => MP.Flags.img(a.flag, 'flag sm') + ' ' + U.esc(a.name)).join(', ') : '<i class="dim">none</i>'}</div>
       <div class="ni-list"><span>At war with</span>${wars.length ? wars.slice(0, 8).map((a) => U.esc(a.name)).join(', ') : '<i class="dim">nobody</i>'}</div>`);
+  };
+
+  // ---------------- space program panel, views, the Moon ----------------
+  HUD.moonSel = -1;
+  HUD.toggleSpace = function (force) {
+    const box = els['h-space'];
+    const open = force != null ? force : box.style.display === 'none';
+    box.style.display = open ? '' : 'none';
+    MP.SFX.play(open ? 'open' : 'close');
+    if (open) HUD.renderSpace(true);
+  };
+  HUD.syncView = function () {
+    const v = MP.Render.view;
+    els['h-viewbar'].querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === v));
+    els['h-viewbar'].style.display = v === 'map' ? 'none' : '';
+    root.classList.toggle('spaceview', v !== 'map');
+    HUD.renderSpace(true);
+  };
+  HUD.orbitClick = function (e) {
+    const g = MP.Render.orbitGeo();
+    if (U.dist2(e.clientX, e.clientY, g.mx, g.my) < (g.mr + 12) ** 2) { MP.Render.setView('moon'); return; }
+    if (U.dist2(e.clientX, e.clientY, g.cx, g.cy) < g.Rg * g.Rg) MP.Render.setView('map');
+  };
+  HUD.moonClick = function (e) {
+    const g = MP.Render.moonGeo();
+    if (U.dist2(e.clientX, e.clientY, g.ex, g.ey) < (g.er + 10) ** 2) { MP.Render.setView('map'); return; }
+    const i = MP.Render.moonHit(e.clientX, e.clientY);
+    HUD.moonSel = i;
+    MP.SFX.play(i >= 0 ? 'click' : 'close');
+    if (i >= 0 && els['h-space'].style.display === 'none') HUD.toggleSpace(true);
+    HUD.renderSpace(true);
+  };
+  let spaceSig = '';
+  HUD.renderSpace = function (force) {
+    const S = G.S, p = G.player(), box = els['h-space'];
+    if (!box || box.style.display === 'none' || !S || !p) return;
+    const Sp = MP.Space, Moon = Sp.Moon, sp = p.space || { sats: 0, orbitals: [] };
+    const M = Moon.get(), sel = HUD.moonSel >= 0 ? M.sectors[HUD.moonSel] : null;
+    const src = Sp.source(p), reuse = !!(src && src.reuse);
+    const parked = p.st.pad.reduce((a, s) => a + (s.parked || 0), 0);
+    const sig = [MP.Render.view, !!p.research.Space, p.researching && p.researching.w, p.st.station.length, p.st.pad.length, parked, sp.sats, sp.orbitals.map((o) => o.aim ? Math.ceil(o.aim.at - S.t) : 'r').join(','), Math.round(p.credits / 2000), Math.ceil(Sp.nextRocketIn(p)), HUD.moonSel, M.ver, Math.round(sel ? sel.troops / 100 : 0), (S.rockets || []).length].join('|');
+    if (!force && sig === spaceSig) return;
+    spaceSig = sig;
+    const cost = (k) => { const c = Sp.launchCost(p, k, reuse); return U.fmtK(c.credits) + (c.u ? ' + ' + c.u + ' U' : ''); };
+    const v = MP.Render.view;
+    let h = `<div class="ph"><span class="t">🛰 SPACE PROGRAM</span><button class="btn sm" data-x>✕</button></div>
+      <div class="sp-tabs">${['map', 'orbit', 'moon'].map((k) => `<button class="btn sm ${v === k ? 'on' : ''}" data-view="${k}">${k.toUpperCase()}</button>`).join('')}</div>`;
+    if (!p.research.Space) {
+      const rc = MP.Weapons.researchCost(p, 'Space');
+      const busy = p.researching ? `RESEARCHING ${p.researching.w.toUpperCase()} · ${Math.ceil(p.researching.total - p.researching.t)}s` : '';
+      h += `<p class="sp-note">Research the space program to build <b>Space Stations</b> (P) and <b>Landing Pads</b> (Q). Rockets put satellites and orbital weapons in orbit and carry expeditions to the Moon.</p>
+        <button class="btn primary sp-wide" data-res ${p.researching ? 'disabled' : ''}>${busy || `RESEARCH SPACE PROGRAM · ${U.fmtK(rc.credits)} + ${rc.u} U · ${Math.round(rc.time)}s`}</button>`;
+    } else {
+      const nr = Sp.nextRocketIn(p);
+      h += `<div class="sp-row"><span>STATIONS <b>${p.st.station.length}</b>${p.st.station.length ? ` · next rocket ${nr <= 0 ? '<b class="g">READY</b>' : Math.ceil(nr) + 's'}` : ''}</span><button class="btn sm" data-build="station">+ STATION (P)</button></div>
+        <div class="sp-row"><span>LANDING PADS <b>${p.st.pad.length}</b> · re-entry rockets parked <b>${parked}</b></span><button class="btn sm" data-build="pad">+ PAD (Q)</button></div>
+        <h4>LAUNCH ${reuse ? '<span class="g">· RE-ENTRY ROCKET (−50%)</span>' : ''}</h4>
+        <div class="sp-launch">
+          <button class="btn sm" data-launch="satellite" title="Pictures the map: priority targets with the best odds show while you aim; your orbital weapons are intercepted 25% less">SATELLITE · ${cost('satellite')}</button>
+          <button class="btn sm" data-launch="orbital" title="Waits in orbit until you fire it with O; it then aligns over the target and descends">ORBITAL WEAPON · ${cost('orbital')}</button>
+          <button class="btn sm" data-launch="expedition" title="${U.fmtK(C.SPACE.expeditionTroops)} troops to ${sel ? sel.name : 'the Moon'}">EXPEDITION${sel ? ' → ' + U.esc(sel.name.toUpperCase()) : ''} · ${cost('expedition')}</button>
+        </div>
+        <div class="sp-row dim">IN ORBIT: <b>${sp.sats}</b> satellite${sp.sats === 1 ? '' : 's'} · <b>${sp.orbitals.length}</b> orbital weapon${sp.orbitals.length === 1 ? '' : 's'}${sp.orbitals.filter((o) => o.aim).map((o) => ` · aligning ${Math.max(0, Math.ceil(o.aim.at - S.t))}s`).join('')}</div>`;
+    }
+    // the Moon
+    const mine = Moon.presence(p);
+    h += `<h4>THE MOON ${mine ? `<span class="dim">· ${mine} SECTOR${mine > 1 ? 'S' : ''}${Moon.hasCapital(p) ? ' · CAPITAL ✔' : ''}</span>` : ''}</h4>`;
+    if (sel) {
+      const own = sel.owner ? S.nations[sel.owner] : null, isMine = own && own === p;
+      h += `<div class="sp-sector"><b>${U.esc(sel.name.toUpperCase())}</b> · ${own ? MP.Flags.img(own.flag, 'flag xs') + ' ' + U.esc(own.name) : '<span class="dim">unclaimed</span>'} · ${U.fmtK(sel.troops)} troops${sel.capital ? ' · <span class="y">CAPITAL</span>' : ''}
+        <div class="dim small">habitat ${sel.b.habitat} · mine ${sel.b.mine} · fort ${sel.b.fort} · pad ${sel.b.pad}</div></div>`;
+      if (isMine) {
+        const B = C.MOON.build;
+        h += `<div class="sp-launch">${[['habitat', 'HABITAT', 'Grows the garrison'], ['mine', 'MINE', 'Credits and uranium'], ['fort', 'FORT', 'Defends the sector'], ['pad', 'PAD', 'Landing site'], ['capital', 'LUNAR CAPITAL', 'While it stands, the nation lives — even if Earth falls']].map(([k, l, t]) => `<button class="btn sm" data-mbuild="${k}" title="${t}">${l} · ${U.fmtK(B[k][0])}${B[k][1] ? '+' + B[k][1] + 'U' : ''}</button>`).join('')}</div>
+          <div class="sp-row dim">SEND ${Math.round(HUD.ratio * 100)}% OF THE GARRISON TO:</div>
+          <div class="sp-launch">${sel.adj.map((j) => { const t = M.sectors[j], o = t.owner ? S.nations[t.owner] : null; return `<button class="btn sm ${o && o !== p ? 'danger' : ''}" data-send="${j}">${o === p ? '⇢' : o ? '⚔' : '⚑'} ${U.esc(t.name)} ${o && o !== p ? '(' + U.fmtK(t.troops) + ')' : ''}</button>`; }).join('')}</div>`;
+      } else h += `<p class="sp-note">${p.research.Space ? 'Launch an EXPEDITION to land here' + (own ? ' and attack it' : ' and plant your flag') + '.' : ''}</p>`;
+    } else h += `<p class="sp-note">${v === 'moon' ? 'Click a sector to see it, build on it or send troops.' : 'Switch to the MOON view to see the sectors.'} A lunar capital keeps your nation alive if Earth falls — and after a TOTAL NUCLEAR WINTER, only lunar capitals are left in the war.</p>`;
+    box.innerHTML = h;
+    box.onclick = (ev) => {
+      const b = ev.target.closest('button'); if (!b || b.disabled) return;
+      if (b.dataset.x != null) { HUD.toggleSpace(false); return; }
+      if (b.dataset.view) { MP.Render.setView(b.dataset.view); return; }
+      let r = null;
+      if (b.dataset.res != null) { r = MP.Weapons.startResearch(p, 'Space'); }
+      if (b.dataset.build) { if (MP.Render.view !== 'map') MP.Render.setView('map'); HUD.setBuildMode(b.dataset.build); return; }
+      if (b.dataset.launch) { r = Sp.launch(p, b.dataset.launch, b.dataset.launch === 'expedition' && sel ? sel.i : undefined); if (r.ok) HUD.toast(b.dataset.launch === 'expedition' ? `Expedition launched — ${U.fmtK(C.SPACE.expeditionTroops)} troops, landing in ${C.SPACE.moonFlight}s` : 'Rocket launched — in orbit in ' + C.SPACE.flight + 's', 'good'); }
+      if (b.dataset.mbuild) { r = Moon.build(p, sel.i, b.dataset.mbuild); if (r.ok) { MP.SFX.play('build'); HUD.toast('Built on ' + sel.name, 'good'); } }
+      if (b.dataset.send) { r = Moon.send(p, sel.i, Number(b.dataset.send), HUD.ratio); if (r.ok) { MP.SFX.play('attack'); HUD.toast(`${U.fmtK(r.troops)} troops on the move`, 'good'); } }
+      if (r && !r.ok) { MP.SFX.play('error'); HUD.toast(r.reason, 'bad'); }
+      HUD.renderSpace(true);
+    };
+  };
+
+  // ---------------- the Resistance (Partisan War, after the fall) ----------------
+  HUD.resSel = null;
+  HUD.resistClick = function (e) {
+    const S = G.S, r = S.resist, H = MP.Render.hover;
+    let hit = null, hd = 16 * 16;
+    for (const g of r.groups) if (g.alive && g._sx != null) { const d = (g._sx - H.sx) ** 2 + (g._sy - H.sy) ** 2; if (d < hd) { hd = d; hit = g; } }
+    if (hit) { HUD.resSel = hit.id; MP.SFX.play('click'); HUD.renderResist(true); return; }
+    const g = r.groups.find((x) => x.id === HUD.resSel && x.alive);
+    if (!g) { HUD.toast('Click one of your partisan groups first', 'info'); return; }
+    const res = MP.Resist.move(g, H.wx, H.wy);
+    if (!res.ok) { MP.SFX.play('error'); HUD.toast(res.reason, 'bad'); } else MP.SFX.play('send');
+  };
+  let resSig = '';
+  HUD.renderResist = function (force) {
+    const S = G.S, box = els['h-resist'];
+    if (!box) return;
+    const r = S && S.resist;
+    if (!r) { if (box.style.display !== 'none') box.style.display = 'none'; resSig = ''; return; }
+    const occ = S.nations[r.occ], alive = r.groups.filter((g) => g.alive);
+    const g = alive.find((x) => x.id === HUD.resSel);
+    const tgt = g ? MP.Resist.targetNear(g) : null;
+    const sig = [alive.length, Math.round(r.credits / 100), r.morale, Math.round(r.hold * 100), HUD.resSel, tgt ? tgt.id : 0].join('|');
+    if (!force && sig === resSig) return;
+    resSig = sig;
+    box.style.display = '';
+    const hold = Math.round(r.hold * 100);
+    box.innerHTML = `<div class="ph"><span class="t">✊ RESISTANCE</span><span class="dim">vs ${occ ? MP.Flags.img(occ.flag, 'flag xs') + ' ' + U.esc(occ.name) : '—'}</span></div>
+      <div class="rs-stats"><span>CREDITS <b>${U.fmtK(r.credits)}</b></span><span>MORALE <b>${r.morale}</b></span><span>GROUPS <b>${alive.length}</b></span></div>
+      <div class="rs-hold"><span>THEIR HOLD ON THE WAR</span><div class="bar"><i style="width:${hold}%;background:${hold <= 45 ? 'var(--green)' : hold < 55 ? 'var(--y2)' : 'var(--red)'}"></i><s style="left:45%"></s></div><b>${hold}%</b></div>
+      <div class="dv-btns"><button class="btn sm" data-rs="buy">+ PARTISAN GROUP · ${U.fmtK(MP.Resist.groupCost())}</button>
+        <button class="btn sm ${tgt ? 'primary' : ''}" data-rs="sab" ${tgt ? '' : 'disabled'}>${tgt ? `SABOTAGE ${C.BUILD[tgt.type].name.toUpperCase()} · ${U.fmtK(MP.Resist.sabotageCost(tgt.type))}` : 'SABOTAGE (move next to a building)'}</button></div>
+      <div class="dv-help">Click a group, then click their land to move it. Groups rob convoys they get close to (credits, +1 morale) and can sabotage buildings next to them (+morale). Small occupiers spot partisans more easily, and moving or striking draws attention. You rise again when their hold on their war falls to <b>45%</b> or lower.</div>`;
+    box.onclick = (ev) => {
+      const b = ev.target.closest('[data-rs]'); if (!b || b.disabled) return;
+      const res = b.dataset.rs === 'buy' ? MP.Resist.buyGroup() : MP.Resist.sabotage(g);
+      if (!res.ok) { MP.SFX.play('error'); HUD.toast(res.reason, 'bad'); } else MP.SFX.play(b.dataset.rs === 'buy' ? 'build' : 'attack');
+      HUD.renderResist(true);
+    };
   };
 
   // ---------------- drone hub panel ----------------
@@ -11987,6 +13153,13 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
 
   HUD.refresh = function () {
     const S = G.S, p = G.player(), Game = MP.Game;
+    // nuclear winter
+    const wc = els['h-winter'];
+    if (S.winter) {
+      const W = S.winter, left = Math.max(0, W.left), est = W.elapsed + W.left, ym = (m) => `${Math.floor(m / 12)}y ${Math.floor(m % 12)}m`;
+      wc.style.display = '';
+      setH(wc, `<b>❄ NUCLEAR WINTER</b> · ${ym(left)} left · estimate <b class="${est > 300 ? 'red' : ''}">${ym(est)}</b> / 30y · troops cannot be replaced · every detonation +10 months`);
+    } else if (wc.style.display !== 'none') { wc.style.display = 'none'; setH(wc, ''); }
     // status
     const d = S.defcon;
     setT(els['h-defcon'], 'DEFCON ' + d);
@@ -12121,6 +13294,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
         : `<b>⚠ CAPITAL IN RUINS</b> · the government surrenders in <b class="t">${U.fmtTime(left)}</b> unless it is rebuilt (${C.CAPITAL_STRIKE.rebuildTime}s) <button class="btn sm ${p.credits >= cost ? 'primary' : ''}" data-rebuild>REBUILD · ${U.fmtK(cost)}</button>`);
       ca.onclick = (e) => { if (!e.target.closest('[data-rebuild]')) return; const res = MP.Game.rebuildCapital(p); if (!res.ok) { MP.SFX.play('error'); HUD.toast(res.reason, 'bad'); } else HUD.toast('Rebuilding the capital', 'good'); };
     } else if (ca.style.display !== 'none') { ca.style.display = 'none'; setH(ca, ''); }
+    HUD.renderResist(); HUD.renderSpace();
     // first war of the match: show how divisions work
     if (!S._divTip && S.phase === 'play' && p.divs && p.divs.length && S.attacks.some((a) => !a.done && a.to && (a.from === p.id || a.to === p.id))) {
       S._divTip = true;
@@ -13035,11 +14209,14 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       <h4>DIPLOMACY</h4><p>Alliances share no friendly fire; up to ${C.ALLIANCE_MAX} allies — or bring a party of ${C.PARTY_MAX} bots and forfeit alliances. Bots judge your offers by your position: strength, borders, shared enemies, betrayals. Truces last 3:00. Betrayal is rare but real. Embargoes stop convoys and trade ships.</p>
       <h4>NEW IN MIDNIGHT PROTOCOL</h4><p><b>Doctrines & field directives</b> · <b>Supply lines</b> · <b>Global Council</b> votes every ${C.COUNCIL_INTERVAL / 60} minutes · <b>EMP strikes</b> · <b>Weather fronts</b> · <b>Pause, 1–4× speed and save/resume</b>.</p>
       <h4>MG PLACEMENTS (9) & DRONE HUBS (0)</h4><p><b>MG placement</b> — click a spot, then move the mouse to aim its cone of fire and click again; it never turns afterwards. Enemies invading through the cone advance 15% slower, lose 25% more troops, and whatever they take stays fresh 2× longer; after 30 s of continuous fire, dug-in enemy ground in the cone turns fresh. MGs also shoot down drone swarms. Upgrades (max level 3) make the cone 20% longer and wider and add 5% to both effects. Cost 1,000, +1,000 for every MG placed or upgraded. <b>Drone hub</b> — drone divisions within its zone (100 tiles, +10 per level) refill 50% faster, get twice the drone bonus and reach 25% further (stacks). When the enemy front or enemy divisions come within 50 tiles it launches swarms (30 s cooldown each) that fly slowly to the target and burst for 2 s over 10 tiles (+5 per level, max 50): enemy divisions there lose 25% of their strength, and for 10 s enemies there are slowed by 25% and lose 25% more troops. Each level adds a swarm (up to 3 can stack on one target). Click your hub to choose its targets.</p>
+      <h4>SPACE PROGRAM (B)</h4><p>Research it in the SPACE panel, then build <b>Space Stations</b> (P) — each assembles a rocket every 25 s — and <b>Landing Pads</b> (Q). A rocket carries a <b>satellite</b> (priority targets with the best odds show while you aim; your orbital weapons are intercepted 25% less), an <b>orbital weapon</b> (paid up front; it waits in orbit until you fire it with O, then aligns over the target — the further round the orbit, the longer — and descends) or an <b>expedition</b> of 5,000 troops to the Moon. With a landing pad, the booster comes back and lands: the next launch from it costs 50% less. Switch between MAP, ORBIT and MOON in the panel or the bar at the top.</p>
+      <h4>THE MOON</h4><p>Expeditions plant your flag on a free sector or attack a held one. Build a <b>habitat</b> (grows the garrison), <b>mine</b> (credits and uranium), <b>fort</b>, <b>pad</b>, and a <b>lunar capital</b>: while it stands your nation lives even if Earth falls. Send troops between neighbouring sectors to reinforce, claim or attack.</p>
+      <h4>NUCLEAR WINTER</h4><p>When the Doomsday Clock reaches midnight, a nuclear winter begins: ten years of ash, and every further nuclear detonation or orbital hit adds ten months. Troops stop growing — every soldier is irreplaceable. A nation that falls in the winter does not hand its land to anyone: it empties, and its buildings become remnants that whoever holds the ground can rebuild for half price. If the winter is ever estimated at thirty years, it becomes a <b>TOTAL NUCLEAR WINTER</b>: Earth is lost, and only nations with a lunar capital fight on — on the Moon. One capital left wins; none means no one does.</p>
       <h4>OUTNUMBERING</h4><p>Troop-loss buffs decide who really outnumbers whom. If you attack with 11.5k into a nation whose ground makes you lose 25% more, you fight like 9.2k — and their 10k outnumbers you. The side that outnumbers this way pays less per tile (−8%); the side that doesn't pays more (+8%). Blitzkrieg swings harder: 25% fewer losses when it outnumbers, 50% more when it doesn't. Each attack row shows ▲ (you outnumber) or ▼ with the effective ratio.</p>
       <h4>CAPITAL STRIKES</h4><p>A missile on a capital shakes the nation's <b>morale</b> (slower recruiting, costlier attacks, softer land). Half the time the government <b>surrenders on the spot</b> and the attacker takes everything. Otherwise the capital lies in ruins — it is not moved — and must be <b>rebuilt within 3:00</b> (the REBUILD button at the top) or the nation surrenders to whoever hit it.</p>
       <h4>DIVISIONS</h4><p>Divisions are buffs on the land where they stand. Hover your front line and press <b>R</b> to send an armoured division there, or <b>F</b> for an infantry division — they move up and make attacks through that spot cheaper and faster, and defence there tougher. Press R or F again on the same spot to <b>stack</b> (up to 3). <b>T</b> sends the whole army along the front with the nation under the cursor; T again stands down. Right-click a flag to send it back to reserve. The <b>DIVISIONS</b> panel (left) shows your armour and infantry, and has TRAIN ALL, UPGRADE and +1 DIVISION.</p>
       <h4>BATTLE PLANS</h4><p><b>Click a flag</b> to select it (shift-click adds more). With divisions selected a click is an order and never sends troops: click <b>enemy land</b> to give them an <b>objective</b>, click an <b>enemy division's flag</b> to <b>engage</b> it (they hunt it and fight it when in reach), or click your land to move them. Divisions always stand on your side of the line and move up as it advances. Pick an <b>attack plan</b> in the DIVISIONS panel — <b>SPEARHEAD</b> drives hard at your objectives, <b>BROAD</b> pushes evenly and 8% cheaper, <b>ENCIRCLE</b> sends two prongs behind both ends of the front to close a pocket, <b>HOLD</b> digs in (+15% defence) — then press <b>X</b> (EXECUTE PLAN): one attack with your attack % goes in and follows the plan by itself.</p><p>Your army fights as divisions — infantry (with artillery or drones) and armour (tanks or motorised; a few hundred men that push like thousands, 30% faster, +20% in breakthroughs). They draw on your troop pool, need supply from factories and logistics hubs in range, and change the fight wherever they stand — the gaps between them are real. They stay hidden until you press <b>T</b>, attack or defend; when you are invaded they rush to the line. Press <b>T</b> on a neighbour to man that front: train (×2 once fully trained), upgrade, raise more, or move them by clicking a flag and then your land. A division right behind another stacks (max 3): the lead pushes 10% faster, digs in 33% faster, and the enemy pays 25% more and gains ground 25% slower against it. Divisions already on the line before an enemy attacks defend 15% better. More territory means more divisions; credits make them bigger. <b>RECALL</b> or T again stands them down — a manned front leaves your other borders bare.</p>
-      <h4>KEYS</h4><p>R send armour · F send infantry · T whole army to a front · X execute plan · click a flag = select · 1–8 build · 9 MG placement · 0 drone hub · K G Y U J defences (K radar) · Z N H I M O E weapons · L launch-all · Space pause · C find capital · WASD/arrows pan · wheel zoom · Esc cancel/settings · +/− attack ratio</p></div>`);
+      <h4>KEYS</h4><p>R send armour · F send infantry · T whole army to a front · X execute plan · click a flag = select · 1–8 build · 9 MG placement · 0 drone hub · P space station · Q landing pad · B space program panel · V show every MG cone and hub range · K G Y U J defences (K radar) · Z N H I M O E weapons · L launch-all · Space pause · C find capital · WASD/arrows pan · wheel zoom · Esc cancel/settings · +/− attack ratio</p></div>`);
   };
 
   Menu.openSettings = function (inMatch) {

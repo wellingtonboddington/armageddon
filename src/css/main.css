@@ -503,3 +503,27 @@ body.watch .hud-bc .buildbar, body.watch .hud-bc .stats, body.watch #h-dock, bod
 
 .atr .odds { font-style: normal; font-size: 9.5px; margin-left: 4px; letter-spacing: .02em; }
 .atr .odds.up { color: var(--green); } .atr .odds.dn { color: var(--red); }
+
+/* ---------- space program, views, winter, resistance ---------- */
+.space-panel { position: absolute; top: 10px; right: 330px; width: 360px; max-height: calc(100vh - 220px); overflow: auto; padding-bottom: 8px; pointer-events: auto; z-index: 6; }
+.space-panel h4 { margin: 8px 9px 4px; font-size: 10px; letter-spacing: .12em; color: var(--y); }
+.sp-tabs { display: flex; gap: 4px; margin: 2px 8px 6px; }
+.sp-tabs .btn { flex: 1; }
+.sp-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin: 4px 9px; font-size: 10.5px; }
+.sp-launch { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 8px; }
+.sp-launch .btn { font-size: 9.5px; padding: 4px 7px; }
+.sp-note { margin: 4px 9px; font-size: 10px; color: var(--dim); line-height: 1.45; }
+.sp-wide { display: block; width: calc(100% - 16px); margin: 6px 8px; }
+.sp-sector { margin: 4px 9px; font-size: 11px; }
+.viewbar { display: flex; gap: 4px; }
+.winter-chip { background: rgba(20, 26, 36, .92); border: 1px solid #8fb6e8; color: #dce8f8; padding: 4px 12px; font-size: 10.5px; letter-spacing: .05em; }
+.winter-chip b { color: #bcd8ff; }
+#hud.spaceview .hud-bc .buildbar, #hud.spaceview #h-front { opacity: .35; }
+.resist .rs-stats { display: flex; justify-content: space-between; margin: 4px 9px; font-size: 10.5px; }
+.resist .rs-stats b { color: var(--y); }
+.rs-hold { display: grid; grid-template-columns: auto 1fr auto; gap: 6px; align-items: center; margin: 6px 9px 0; font-size: 9.5px; color: var(--dim); }
+.rs-hold .bar { position: relative; height: 7px; background: #1c1a12; border: 1px solid var(--line); }
+.rs-hold .bar i { position: absolute; left: 0; top: 0; bottom: 0; }
+.rs-hold .bar s { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #fff; text-decoration: none; }
+.rs-hold b { color: var(--text); }
+@media (max-width: 1300px) { .space-panel { right: 290px; width: 320px; } }

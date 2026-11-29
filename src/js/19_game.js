@@ -45,6 +45,7 @@
     const S = G.S;
     S.fallenRecent = (S.fallenRecent || 0) + 1;
     if (v.isPlayer) {
+      if (G.has(v, 'partisan') && MP.Resist && !S.resist && by && by.alive && !S.earthDead && MP.Resist.start(v, by)) return;
       Game.notify('end.defeat', {});
       Game.endMatch(v.surrendered ? 'surrender' : 'eliminated');
       return;
@@ -355,7 +356,12 @@
         } else n.alive = false;
       }
       if (S.t >= S.spawnEnd) Game.beginPlay();
+    } else if (S.phase === 'play' && S.earthDead) {
+      // TOTAL NUCLEAR WINTER: Earth is frozen; only the Moon fights on
+      MP.Space.tick(dt);
     } else if (S.phase === 'play') {
+      MP.Space && MP.Space.tick(dt);
+      MP.Resist && MP.Resist.tick(dt);
       MP.Eco.tick(dt);
       MP.War.tick(dt);
       MP.Div.tick(dt);
@@ -437,14 +443,64 @@
     const parts = G.alive().filter((n) => G.has(n, 'partisan'));
     if (!parts.length) return;
     const counts = new Map(), STRIDE = 13;
+    // forts a partisan nation built that the enemy now holds work against them: 5x the bleed inside their range
+    const turned = [];
+    for (const s of S.structs) if (s.type === 'fort' && s.builtBy !== s.owner && S.nations[s.builtBy] && G.has(S.nations[s.builtBy], 'partisan')) turned.push(s);
     for (let t = (S.t * 7) % STRIDE | 0; t < World.N; t += STRIDE) {
       const h = S.home[t], o = S.owner[t];
       if (!h || !o || h === o) continue;
       const p = S.nations[h];
-      if (!p || !p.alive || !G.has(p, 'partisan') || !p.wars.has(o)) continue;
-      counts.set(o, (counts.get(o) || 0) + STRIDE);
+      if (!p || !(p.alive || p.resisting) || !G.has(p, 'partisan') || !(p.wars.has(o) || (p.resisting && S.resist && S.resist.occ === o))) continue;
+      let w = 1;
+      if (turned.length) { const x = t % World.W, y = (t / World.W) | 0; for (const f of turned) if (f.owner === o && f.builtBy === h) { const r = G.fortRange(S.nations[o], f.level); if (U.dist2(f.x, f.y, x, y) <= r * r) { w = 5; break; } } }
+      counts.set(o, (counts.get(o) || 0) + STRIDE * w);
     }
     for (const [o, c] of counts) { const e = S.nations[o]; if (e && e.alive) e.troops = Math.max(0, e.troops - c * 6); }
+  };
+
+  // ---------------- nuclear winter: a 10-year event (+10 months per detonation); 30 years = TOTAL NUCLEAR WINTER ----------------
+  Game.startWinter = function () {
+    const S = G.S;
+    if (S.winter) return;
+    S.winter = { start: S.t, left: C.WINTER.months, elapsed: 0 };
+    Game.wire('FLASH', 'MIDNIGHT — NUCLEAR WINTER. TEN YEARS OF ASH. TROOPS CAN NO LONGER BE REPLACED', 'bad');
+    Game.notify('winter.start', { text: 'Midnight. Nuclear winter has begun: ten years of ash, and every further detonation adds ten months. Our troops cannot be replaced. If it reaches thirty years, Earth is lost — only a capital on the Moon would survive it.', priority: 3 });
+    MP.SFX.play('winter');
+  };
+  Game.extendWinter = function (f) { const W = G.S.winter; if (W) W.left += C.WINTER.perHit * (f == null ? 1 : f); };
+  Game.winterEstimate = () => { const W = G.S.winter; return W ? W.elapsed + W.left : 0; };
+  Game.tickWinter = function (dt) {
+    const S = G.S, W = S.winter, m = dt / C.MONTH_SECONDS;
+    W.elapsed += m; W.left -= m;
+    if (W.elapsed + W.left >= C.WINTER.total) { Game.totalWinter(); return; }
+    if (W.left <= 0) {
+      S.winter = null; S.clock = C.WINTER.clockAfter;
+      Game.wire('FLASH', 'THE NUCLEAR WINTER LIFTS — THE SKY CLEARS', 'good');
+      Game.notify('winter.end', { text: 'The ash is settling. The winter is over, and the clock is back at six minutes to midnight.', priority: 2 });
+    }
+  };
+  Game.totalWinter = function () {
+    const S = G.S;
+    if (S.lunar || S.phase === 'over') return;
+    if (S.winter) S.winter.total = true;
+    const holders = G.alive().filter((n) => MP.Space && MP.Space.Moon.hasCapital(n));
+    Game.wire('FLASH', 'TOTAL NUCLEAR WINTER — EARTH IS LOST', 'bad');
+    if (!holders.length) { Game.endMatch('winter'); return; }
+    S.lunar = true; S.earthDead = true;
+    for (const at of S.attacks) at.done = true;
+    S.missiles.length = 0;
+    Game.notify('winter.total', { text: 'Thirty years of winter. Earth is lost. The war moves to the Moon: whoever still holds a lunar capital fights on.', priority: 3 });
+    if (MP.Render.setView) MP.Render.setView('moon');
+    Game.checkLunar();
+  };
+  Game.checkLunar = function () {
+    const S = G.S;
+    if (!S.lunar || S.phase === 'over') return;
+    const holders = G.alive().filter((n) => MP.Space.Moon.hasCapital(n));
+    const p = G.player();
+    if (!holders.length) { Game.endMatch('winter'); return; }
+    if (holders.length === 1) { Game.endMatch(p && holders[0] === p ? 'lunar' : 'lunar_loss', holders[0].id); return; }
+    if (p && !holders.includes(p)) Game.endMatch('lunar_loss', holders.sort((a, b) => MP.Space.Moon.presence(b) - MP.Space.Moon.presence(a))[0].id);
   };
 
   Game.elapsed = () => (G.S.phase === 'play' || G.S.phase === 'over') ? G.S.t - G.S.playStart : 0;
@@ -499,6 +555,12 @@
   Game.surrender = function (v, a, why) {
     const S = G.S;
     if (!v || !v.alive || !a || !a.alive || v === a || a.isAlien) return false;
+    if (S.winter) { // nuclear winter: the government falls, its land empties, its buildings become remnants
+      Game.wire('FLASH', `${v.name} COLLAPSES IN THE WINTER — ITS LAND LIES EMPTY`, v.isPlayer ? 'bad' : 'flash');
+      v.surrendered = true; v.capRuin = null;
+      G.eliminate(v.id, a.id);
+      return true;
+    }
     Game.wire('FLASH', `${v.name} SURRENDERS TO ${a.name}`, v.isPlayer ? 'bad' : a.isPlayer ? 'good' : 'flash');
     if (a.isPlayer) { Game.notify('capital.surrender_enemy', { text: `${v.name} has surrendered. Their land and everything on it is ours.`, priority: 3 }); MP.SFX.play('milestone'); S.stats.capitals++; }
     a.credits += v.credits * 0.5; a.uranium += v.uranium * 0.5; a.troops += v.troops * 0.25;
@@ -553,12 +615,13 @@
     const el = Game.elapsed();
     // clock
     const frozen = S.council.effects.some((e) => e.id === 'testban');
-    if (!frozen) S.clock -= C.CLOCK_DRIFT_PER_SEC * dt;
+    if (!frozen && !S.winter) S.clock -= C.CLOCK_DRIFT_PER_SEC * dt;
     const clk = S.clock;
     const mark = (k, cond) => { if (cond && !S.flags[k]) { S.flags[k] = true; Game.notify(k, {}); } };
     mark('clock.5min', clk <= 300); mark('clock.2min', clk <= 120); mark('clock.1min', clk <= 60);
-    if (clk <= 60) { S._tick1 = (S._tick1 || 0) + dt; if (S._tick1 >= 1) { S._tick1 = 0; MP.SFX.play('clockTick'); } }
-    if (clk <= 0) { S.clock = 0; Game.endMatch('winter'); return; }
+    if (clk <= 60 && !S.winter) { S._tick1 = (S._tick1 || 0) + dt; if (S._tick1 >= 1) { S._tick1 = 0; MP.SFX.play('clockTick'); } }
+    if (S.winter) { S.clock = 0; Game.tickWinter(dt); if (S.phase === 'over' || S.earthDead) return; }
+    else if (clk <= 0) { S.clock = 0; Game.startWinter(); }
     if (el >= C.PROTECT_SECONDS && !S.flags.protectEnd) { S.flags.protectEnd = true; Game.wire('FLASH', 'SPAWN PROTECTION LIFTED · BORDERS ARE OPEN', 'flash'); MP.SFX.play('phase'); }
     // DEFCON
     if (S.opts.nukes !== false) {
@@ -663,7 +726,9 @@
     timeout_win: { title: 'TIMEKEEPER', win: true, line: 'end.timeout_win', desc: 'When the hour ran out, you were the largest nation on Earth.' },
     alliance: { title: 'COALITION', win: true, line: 'end.alliance_win', desc: 'Every surviving nation answers to your alliance.' },
     council: { title: 'MIDNIGHT ACCORD', win: null, line: 'end.council', desc: 'The Council ended the war on paper. The largest nation signs first.' },
-    winter: { title: 'NUCLEAR WINTER', win: false, line: 'end.winter', desc: 'The clock reached midnight. There is no winner under the ash.' },
+    winter: { title: 'TOTAL NUCLEAR WINTER', win: false, line: 'end.winter', desc: 'Thirty years of ash, and no flag left on the Moon. There is no winner.' },
+    lunar: { title: 'LUNAR SOVEREIGN', win: true, line: 'end.victory', desc: 'Earth froze under thirty years of ash. Your capital on the Moon carried the nation through.' },
+    lunar_loss: { title: 'MOONFALL', win: false, line: 'end.defeat', desc: 'Earth froze, and another flag rules the Moon.' },
     eliminated: { title: 'FALLEN', win: false, line: 'end.defeat', desc: 'Your nation has been erased from the map.' },
     overrun: { title: 'OUTPACED', win: false, line: 'end.defeat', desc: 'Another power — and its allies — claimed the world first.' },
     timeout_loss: { title: 'OUTLASTED', win: false, line: 'end.timeout_loss', desc: 'You survived the hour — but another nation held more of the world.' },
@@ -764,6 +829,7 @@
       stats: n.stats, eliminatedBy: n.eliminatedBy, incomeAvg: n.incomeAvg,
       puppet: !!n.puppet, isAlien: !!n.isAlien, country: n.country || 0, skills: n.skills || [], donations: n.donations || 0, giftedT: n.giftedT || 0, giftedC: n.giftedC || 0, targetId: n.targetId || 0,
       grudge: n.ai ? Array.from(n.ai.grudge.entries()) : [],
+      space: n.space ? { sats: n.space.sats, orbitals: n.space.orbitals.map((o) => ({ id: o.id, lon0: o.lon0, born: o.born - S.t })), nextOrb: n.space.nextOrb } : null, earthLost: !!n.earthLost, resisting: !!n.resisting, risen: n.risen || null,
       capitalFallen: !!n.capitalFallen, morale: n.morale == null ? 1 : n.morale, capRuin: n.capRuin ? { left: n.capRuin.deadline - S.t, by: n.capRuin.by, reb: n.capRuin.rebuildUntil ? n.capRuin.rebuildUntil - S.t : 0 } : null,
     });
     return {
@@ -771,6 +837,8 @@
       matchSeconds: S.matchSeconds, peaceSeconds: S.peaceSeconds, winPct: S.winPct, clock: S.clock, defcon: S.defcon, firstNuke: S.firstNuke,
       owner: U.rleEncode(S.owner), soft: U.rleEncode(soft), home: U.rleEncode(S.home), prevOwner: U.rleEncode(S.prevOwner), nations,
       puppetId: S.puppetId || 0, ghostForts: Array.from(S.ghostForts.entries()), inverseForts: Array.from(S.inverseForts.entries()),
+      winter: S.winter || null, remnants: S.remnants ? Array.from(S.remnants.entries()) : [], lunar: !!S.lunar, earthDead: !!S.earthDead,
+      moon: MP.Space ? MP.Space.Moon.serialize() : null, resist: MP.Resist ? MP.Resist.serialize() : null,
       alien: S.alienId ? { grace: S.alienGrace, site: S.alienSite, landed: !!S.alienLanded, revealed: !!S.alienRevealed } : null, presetMode: !!S.presetMode,
       structs: S.structs.map((s) => ({ id: s.id, type: s.type, owner: s.owner, tile: s.tile, level: s.level, build: s.build, buildMax: s.buildMax,
         disabledUntil: s.disabledUntil - S.t, ammo: s.ammo, reload: s.reload, ready: s.ready, siloT: s.siloT, depositTile: s.depositTile, aim: s.aim, prio: s.prio, mode: s.mode })),
@@ -835,6 +903,8 @@
       n.donations = nd.donations || 0; n.giftedT = nd.giftedT || 0; n.giftedC = nd.giftedC || 0; n.targetId = nd.targetId || 0;
       n.country = nd.country || 0;
       n.capitalFallen = !!nd.capitalFallen; n.morale = nd.morale == null ? 1 : nd.morale;
+      if (nd.space) n.space = { sats: nd.space.sats, orbitals: nd.space.orbitals.map((o) => ({ id: o.id, lon0: o.lon0, born: o.born + S.t })), nextOrb: nd.space.nextOrb };
+      n.earthLost = !!nd.earthLost; n.resisting = !!nd.resisting; n.risen = nd.risen || null;
       if (nd.capRuin) n.capRuin = { deadline: S.t + nd.capRuin.left, by: nd.capRuin.by, rebuildUntil: nd.capRuin.reb ? S.t + nd.capRuin.reb : 0 };
       if (nd.isAlien) { n.isAlien = true; Object.assign(n.mods, { income: 5, uranium: 5, growth: 2, cap: 2.5, buildSpeed: 0.1, attackSpeed: 1.15, orbitalCd: 0.35, nukeDamage: 0.7, alien: 1, intercept: 1.2, defendCost: 1.3 }); S.alienId = n.id; }
       if (!n.isPlayer) { MP.AI.init(n); n.ai.grudge = new Map(nd.grudge || []); }
@@ -848,6 +918,10 @@
     if (d.prevOwner) S.prevOwner.set(U.rleDecode(d.prevOwner, World.N));
     if (d.ghostForts) S.ghostForts = new Map(d.ghostForts);
     if (d.inverseForts) S.inverseForts = new Map(d.inverseForts);
+    S.winter = d.winter || null; S.lunar = !!d.lunar; S.earthDead = !!d.earthDead;
+    if (d.remnants && d.remnants.length) S.remnants = new Map(d.remnants);
+    if (d.moon && MP.Space) MP.Space.Moon.load(d.moon);
+    if (d.resist) S.resist = d.resist;
     const owner = U.rleDecode(d.owner, World.N);
     const soft = U.rleDecode(d.soft, World.N);
     for (let t = 0; t < World.N; t++) if (owner[t]) G.setOwner(t, owner[t], soft[t] || 0);

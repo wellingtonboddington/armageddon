@@ -23,6 +23,7 @@
         g = 1000 * C.GROW_K * Math.pow(Math.max(0, T), C.GROW_P) * (1 - n.troops / n.cap) + C.GROW_FLOOR;
         g *= G.mod(n, 'growth') * (n.supplyGrowth == null ? 1 : n.supplyGrowth) * (1 - 0.5 * (n.falloutFrac || 0));
         if (n.wars.size) g *= G.mod(n, 'warGrowth');                         // Reinforcements
+        if (S.winter) g = 0;                                                    // nuclear winter: troops cannot be replaced
         if (n.ai) g *= MP.CONFIG.DIFFICULTY[n.difficulty].eff;
         // the Void Armada is fed from orbit: it can be bled, but never into a death spiral
         if (n.morale != null && n.morale < 1) g *= 0.4 + 0.6 * n.morale;  // a shaken nation recruits slowly
@@ -87,6 +88,7 @@
     if (t < 0 || t >= World.N) return { ok: false, reason: 'Off the map' };
     const x = t % w, y = (t / w) | 0;
     const b = C.BUILD[type];
+    if (b.needs && !n.research[b.needs]) return { ok: false, reason: 'Research the Space Program first (SPACE panel)' };
     if (type === 'warship') {
       // any own port within 90 tiles of the click (land or sea)
       let best = null, bd = 1e9;
@@ -107,6 +109,11 @@
       return { ok: true, tile: up.tile, upgrade: up };
     }
     if (!World.land[t] || S.owner[t] !== n.id) return { ok: false, reason: 'Must be your land' };
+    // a remnant of the same type on our land (left by a nation that fell in the nuclear winter): rebuild it at half price
+    if (S.remnants && S.remnants.size) for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+      const r = S.remnants.get(t + dx + dy * w);
+      if (r && r.type === type && S.owner[r.tile] === n.id) return { ok: true, tile: r.tile, remnant: r };
+    }
     let tile = t;
     if (type === 'port') {
       let best = -1, bd = 1e9;
@@ -150,6 +157,7 @@
       return null;
     }
     const cost = G.structCost(n, type, !!chk.upgrade);
+    if (chk.remnant) { cost.credits = Math.round(cost.credits * 0.5); cost.u = Math.round(cost.u * 0.5); }
     if (n.credits < cost.credits || n.uranium < cost.u) {
       if (n.isPlayer && !quiet) { MP.SFX.play('error'); MP.Game.toast('Not enough ' + (n.credits < cost.credits ? 'credits' : 'uranium'), 'bad'); MP.Game.notify('build.cant_afford', { type: C.BUILD[type].name }); }
       return null;
@@ -175,6 +183,7 @@
       if (n.isPlayer) MP.SFX.play('upgrade');
     } else {
       s = G.addStruct(n, type, chk.tile, Object.assign({ build: time, buildMax: time, depositTile: chk.deposit ? chk.deposit.tile : undefined }, extra || {}));
+      if (chk.remnant) { s.level = chk.remnant.level; n.levels[type] += chk.remnant.level - 1; S.remnants.delete(chk.remnant.tile); if (n.isPlayer) MP.Game.toast(`Remnant rebuilt at level ${s.level} for half price`, 'good'); }
       if (n.isPlayer) MP.SFX.play('build');
     }
     S.roadsDirty = true;

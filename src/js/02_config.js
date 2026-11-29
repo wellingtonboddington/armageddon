@@ -105,13 +105,15 @@
     silo:    { key: '8', name: 'Missile Silo', icon: 'silo', base: 20000, a: 12000, p: 1.2, time: 10, u: 100 },
     mg:      { key: '9', name: 'MG Placement', icon: 'mg', base: 1000, a: 1000, p: 1, time: 4, u: 0, aim: true, maxLevel: 3 },   // designer: 1,000, +1,000 per MG placed or upgraded
     drone:   { key: '0', name: 'Drone Hub', icon: 'dronehub', base: 12000, a: 8000, p: 1.2, time: 8, u: 0 },
+    station: { key: 'P', name: 'Space Station', icon: 'rocket', base: 40000, a: 30000, p: 1.2, time: 15, u: 0, needs: 'Space', maxLevel: 5 },
+    pad:     { key: 'Q', name: 'Landing Pad', icon: 'pad', base: 15000, a: 10000, p: 1.2, time: 8, u: 0, needs: 'Space', maxLevel: 5 },
     radar:   { key: 'K', name: 'Radar', icon: 'radar', base: 12000, a: 7000, p: 1.2, time: 6, u: 0, defense: true },
     sam:     { key: 'G', name: 'SAM Site', icon: 'sam', base: 15000, a: 9000, p: 1.2, time: 6, u: 50, defense: true },
     abm:     { key: 'Y', name: 'ABM Site', icon: 'abm', base: 30000, a: 18000, p: 1.2, time: 8, u: 150, defense: true },
     laser:   { key: 'U', name: 'Laser Array', icon: 'laser', base: 45000, a: 25000, p: 1.2, time: 10, u: 250, defense: true },
     aegis:   { key: 'J', name: 'Aegis Net', icon: 'aegis', base: 40000, a: 22000, p: 1.2, time: 10, u: 200, defense: true },
   };
-  C.BUILD_ORDER = ['city', 'port', 'factory', 'hub', 'enrich', 'fort', 'warship', 'silo', 'mg', 'drone'];
+  C.BUILD_ORDER = ['city', 'port', 'factory', 'hub', 'enrich', 'fort', 'warship', 'silo', 'mg', 'drone', 'station', 'pad'];
   // MG placement: aims a cone of fire when placed; enemies inside it are slowed and bleed, and the ground stays fresh
   C.MG = { range: 30, half: 0.52, grow: 1.2, slow: 0.15, loss: 0.25, step: 0.05, freshMul: 2, suppress: 30, aaChance: 0.3 };
   // Drone hub: supports drone divisions in its zone and launches swarms at enemy fronts / divisions / buildings
@@ -141,6 +143,26 @@
     EMP:        { key: 'E', defcon: 4, research: [30000, 100, 30], cost: [20000, 80],  radius: 30, speed: 32, range: 500, arc: 0.35, from: 'silo', nuclear: false, icon: 'emp' },
   };
   C.WEAPON_ORDER = ['Airstrike', 'Tactical', 'Hypersonic', 'ICBM', 'MIRV', 'Orbital', 'EMP'];
+  // the space program is researched like a weapon but never fired (it unlocks space stations and landing pads)
+  C.WEAPON.Space = { key: '', defcon: 5, research: [80000, 300, 60], cost: [0, 0], radius: 0, speed: 0, range: 0, from: 'none', nuclear: false, icon: 'rocket', noFire: true };
+  C.SPACE = {
+    rocket: [20000, 0],                 // a new rocket
+    payload: { satellite: [8000, 0], orbital: null, expedition: [15000, 0] }, // orbital = the Orbital weapon's price
+    reuse: 0.5,                         // a re-entry rocket parked on a landing pad: the whole launch costs 50% less
+    rocketBuild: 25,                    // s for a station to assemble a rocket (÷ station level)
+    flight: 8, moonFlight: 22, returnT: 18,
+    expeditionTroops: 5000,
+    align: [8, 30],                     // orbital weapon alignment: 8 s + up to 30 s by orbital position
+    satIntercept: 0.75,                 // satellites: your orbital weapons are intercepted 25% less often
+  };
+  // the Moon: sectors (craters and maria) to plant flags on, build in and fight over
+  C.MOON = {
+    sectors: ['Mare Tranquillitatis', 'Mare Serenitatis', 'Mare Imbrium', 'Oceanus Procellarum', 'Mare Crisium', 'Mare Fecunditatis', 'Mare Nubium', 'Mare Frigoris', 'Mare Nectaris', 'Mare Vaporum', 'Mare Humorum', 'Tycho', 'Copernicus', 'Kepler', 'Clavius', 'Plato', 'Aristarchus', 'Shackleton', 'Grimaldi', 'Archimedes'],
+    build: { habitat: [20000, 0], mine: [15000, 0], fort: [12000, 0], pad: [18000, 0], capital: [50000, 100] },
+    habitatGrowth: 18, sectorCap: 25000, mineCredits: 70, mineUranium: 0.35, fortDef: 0.6, capitalDef: 1.5, rate: 0.06,
+  };
+  // nuclear winter: an event, not an ending — 10 years, +10 months per detonation; 30 years = TOTAL NUCLEAR WINTER
+  C.WINTER = { months: 120, perHit: 10, total: 360, clockAfter: 360 };
   C.SILO_RELOAD = 30;
   C.DEFCON_DISCOUNT = 0.75; // DEFCON 1
 

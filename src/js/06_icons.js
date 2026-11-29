@@ -92,6 +92,20 @@
       c.fillStyle = '#000'; for (const x of [0.2, 0.4, 0.6, 0.8]) { c.beginPath(); c.arc(x, 0.72, 0.05, 0, 7); c.fill(); } c.fillStyle = '#fff';
     },
     gun(c) { c.beginPath(); c.arc(0.32, 0.72, 0.16, 0, 7); c.fill(); c.save(); c.translate(0.32, 0.6); c.rotate(-0.6); c.fillRect(0, -0.05, 0.62, 0.1); c.restore(); c.fillRect(0.08, 0.82, 0.6, 0.06); },
+    rocket(c) { // a launch tower with a rocket
+      c.beginPath(); c.moveTo(0.5, 0.06); c.quadraticCurveTo(0.64, 0.2, 0.62, 0.5); c.lineTo(0.62, 0.74); c.lineTo(0.38, 0.74); c.lineTo(0.38, 0.5); c.quadraticCurveTo(0.36, 0.2, 0.5, 0.06); c.fill();
+      c.beginPath(); c.moveTo(0.38, 0.58); c.lineTo(0.26, 0.8); c.lineTo(0.38, 0.74); c.moveTo(0.62, 0.58); c.lineTo(0.74, 0.8); c.lineTo(0.62, 0.74); c.fill();
+      c.fillRect(0.2, 0.86, 0.6, 0.08); c.fillRect(0.8, 0.2, 0.06, 0.66);
+    },
+    pad(c) { // a landing pad: ring with an H
+      c.lineWidth = 0.08; c.beginPath(); c.arc(0.5, 0.5, 0.38, 0, 7); c.stroke();
+      c.fillRect(0.34, 0.3, 0.08, 0.4); c.fillRect(0.58, 0.3, 0.08, 0.4); c.fillRect(0.34, 0.46, 0.32, 0.08);
+    },
+    satellite(c) {
+      c.fillRect(0.4, 0.4, 0.2, 0.2); c.fillRect(0.06, 0.44, 0.3, 0.12); c.fillRect(0.64, 0.44, 0.3, 0.12);
+      c.lineWidth = 0.05; c.beginPath(); c.moveTo(0.5, 0.4); c.lineTo(0.5, 0.2); c.stroke(); c.beginPath(); c.arc(0.5, 0.18, 0.05, 0, 7); c.fill();
+    },
+    moon(c) { c.beginPath(); c.arc(0.5, 0.5, 0.4, 0, 7); c.fill(); c.fillStyle = '#000'; for (const [x, y, r] of [[0.38, 0.4, 0.08], [0.62, 0.58, 0.06], [0.48, 0.66, 0.05]]) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); } c.fillStyle = '#fff'; },
     mg(c) { // machine gun on a tripod
       c.fillRect(0.12, 0.38, 0.58, 0.12); c.fillRect(0.66, 0.41, 0.26, 0.06); c.fillRect(0.3, 0.3, 0.16, 0.1);
       c.lineWidth = 0.07; c.beginPath(); c.moveTo(0.36, 0.5); c.lineTo(0.18, 0.86); c.moveTo(0.36, 0.5); c.lineTo(0.54, 0.86); c.moveTo(0.36, 0.5); c.lineTo(0.36, 0.86); c.stroke();

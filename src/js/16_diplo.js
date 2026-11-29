@@ -42,8 +42,13 @@
     s -= D.allianceCount(b) * 0.08;
     s += (pers.ally - 0.6) * 0.5;
     if (b.wars.size > 2) s += 0.1; // stretched nations want friends
-    const p = 1 / (1 + Math.exp(-s * 3.2)) + (G.has(a, 'diplomacy') ? 0.12 : 0);
+    const p = 1 / (1 + Math.exp(-s * 3.2)) + (G.has(a, 'diplomacy') ? 0.12 : 0) + D.resistBonus(a, b);
     return U.clamp(p, 0.04, 0.95);
+  };
+  // a risen (or resisting) Partisan nation: whoever fights its occupier is 45% more willing to deal with it
+  D.resistBonus = function (a, b) {
+    const occ = a.risen ? a.risen.occ : a.resisting && G.S.resist ? G.S.resist.occ : 0;
+    return occ && b.wars.has(occ) ? 0.45 : 0;
   };
 
   D.truceOdds = function (a, b) {
@@ -58,7 +63,7 @@
     if (a.traitorUntil > S.t) s -= 0.4;
     const pers = C.PERSONALITIES[b.personality] || C.PERSONALITIES.opportunist;
     s -= (pers.aggro - 0.5) * 0.8;
-    return U.clamp(1 / (1 + Math.exp(-s * 2.6)) + (G.has(a, 'diplomacy') ? 0.12 : 0), 0.05, 0.95);
+    return U.clamp(1 / (1 + Math.exp(-s * 2.6)) + (G.has(a, 'diplomacy') ? 0.12 : 0) + D.resistBonus(a, b), 0.05, 0.95);
   };
 
   // ---------------- actions ----------------

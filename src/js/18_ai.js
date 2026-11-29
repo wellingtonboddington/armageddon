@@ -118,6 +118,9 @@
       }
     }
 
+    // ---------------- the space program (stations, satellites, orbital weapons, the Moon) ----------------
+    if (MP.Space) MP.Space.ai(n);
+
     // ---------------- land war ----------------
     if (!capped && S.t - ai.lastAttack > (n.puppet && ai.focus ? 2 : 4) && fill > (n.puppet && ai.focus ? 0.2 : 0.5 - pers.aggro * 0.15)) {
       const target = AI.pickTarget(n, pers);

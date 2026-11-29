@@ -89,6 +89,13 @@
     if (tgt && G.isAllied(n.id, tgt)) return { ok: false, reason: 'Target is an ally' };
     if (tgt === n.id) return { ok: false, reason: 'That is your own land' };
     if (w === 'Airstrike' && MP.Weather.stormAt(x, y)) return { ok: false, reason: 'Storm over target — aircraft grounded' };
+    if (def.noFire) return { ok: false, reason: 'Not a weapon' };
+    // nations other than the Void Armada fire orbital weapons they already put in orbit (paid up front, at launch)
+    if (def.from === 'orbit' && !n.isAlien) {
+      const o = MP.Space && MP.Space.readyOrbital(n);
+      if (!o) return { ok: false, reason: 'No orbital weapon in orbit — launch one from a Space Station (SPACE panel)' };
+      return { ok: true, cost: { credits: 0, u: 0 }, from: null, orbital: o };
+    }
     const cost = Wp.launchCost(n, w);
     if (n.credits < cost.credits) return { ok: false, reason: 'Not enough credits' };
     if (n.uranium < cost.u) return { ok: false, reason: 'Not enough uranium' };
@@ -114,6 +121,13 @@
     const t = Math.round(x) + Math.round(y) * World.W;
     const target = S.owner[t];
     if (target) MP.War.declareWar(n.id, target);
+    if (def.from === 'orbit' && chk.orbital) {
+      // the warhead aligns its orbit over the target first, then descends
+      const o = chk.orbital, T = MP.Space.alignTime(o, x, y);
+      o.aim = { x, y, at: S.t + T, target };
+      if (n.isPlayer) { MP.Game.wire('ADVISOR', `ORBITAL WEAPON ALIGNING — DESCENT IN ${Math.ceil(T)}s`, 'good'); MP.SFX.play('orbitalCharge'); }
+      return o;
+    }
     if (def.from === 'orbit') {
       n.orbitalReady = S.t + def.cooldown * G.mod(n, 'orbitalCd');
       const m = { id: mid++, w, owner: n.id, x0: x, y0: y - 60, x1: x, y1: y, t: 0, T: def.charge, target, orbital: true, style: n.missileStyle || 'standard', det: n.detonation };
@@ -282,6 +296,20 @@
     }
   };
 
+  // an aligned orbital warhead begins its descent
+  Wp.dropOrbital = function (n, o) {
+    const S = G.S, def = C.WEAPON.Orbital, x = o.aim.x, y = o.aim.y;
+    const t = Math.round(x) + Math.round(y) * World.W, target = S.owner[t];
+    if (target && target !== n.id) MP.War.declareWar(n.id, target);
+    const m = { id: mid++, w: 'Orbital', owner: n.id, x0: x, y0: y - 60, x1: x, y1: y, t: 0, T: def.charge, target, orbital: true, style: n.missileStyle || 'standard', det: n.detonation };
+    S.missiles.push(m);
+    n.launches++;
+    Wp.detect(m);
+    const p = G.player();
+    if (n.isPlayer || (target && p && target === p.id)) MP.SFX.play('orbitalCharge');
+    return m;
+  };
+
   Wp.tryIntercept = function (m, dt) {
     const S = G.S;
     const v = m.target;
@@ -303,7 +331,9 @@
       if (U.dist2(s.x, s.y, m.x1, m.y1) > dd.range * dd.range) continue;
       s.ammo--;
       const owner = S.nations[s.owner];
-      const p = Math.min(C.WARN.cap, dd.vs[m.w] * factor * G.mod(owner, 'intercept'));
+      let p = Math.min(C.WARN.cap, dd.vs[m.w] * factor * G.mod(owner, 'intercept'));
+      // satellites guide the attacker's orbital weapons: 25% fewer interceptions
+      if (m.w === 'Orbital') { const att = S.nations[m.owner]; if (att && att.space && att.space.sats > 0) p *= C.SPACE.satIntercept; }
       const hit = S.rng() < p;
       MP.FX && MP.FX.interceptor(s.x, s.y, m, hit);
       const pl = G.player();
@@ -394,6 +424,8 @@
       if (p && p.alive && Wp.inFalloutOf(p.id, cx, cy, R * 1.25)) MP.Game.notify('fallout.us', {});
     }
     S.clock -= (C.CLOCK[m.w] || 0) / (m.warhead ? C.WEAPON.MIRV.warheads : 1) * (owner && owner.isAlien ? 0.15 : 1); // alien fire is not human escalation
+    // during a nuclear winter every nuclear detonation or orbital hit adds 10 months to it
+    if (S.winter && (def.nuclear || m.w === 'Orbital')) MP.Game.extendWinter(m.warhead ? 1 / C.WEAPON.MIRV.warheads : 1);
     for (const n of capsHit) MP.Game.capitalStruck(n, m.owner, m.w);
     MP.FX && MP.FX.detonation(cx, cy, R, m.w, m.det);
     const p = G.player();

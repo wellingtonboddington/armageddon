@@ -73,6 +73,10 @@ MIDNIGHT PROTOCOL is an original game. Its genre (real-time territory grand stra
 | MG placement | 1k + 1k per MG placed/upgraded; cone 30 tiles × ±30°, ×1.2 per level (max L3); invaders ×1.15 slow (+0.05/L), ×1.25 losses (+0.05/L), their gains fresh ×2; 30 s continuous fire → enemy ground in cone fresh; AA 30 %/s per level vs swarms — designer |
 | Drone hub | 12k (+8k·n^1.2); zone 100 (+10/L) for drone divisions (refill ×1.5, drone bonus ×2, reach ×1.25 stacking); trigger 50; reach 150 (+10/L); swarms = level, 30 s cooldown, speed 6 tiles/s; burst 2 s, radius 10 (+5/L, max 50): divisions −25 %, 10 s zone ×1.25 slow and losses for enemies, ×0.8 cost for the owner attacking into it — designer |
 | Outnumbering | effective attacker = troops ÷ (defender's defendCost × own attackCost × local MG/drone multipliers), effective defender = (committed + troops × front share) ÷ own loss multiplier; winner of the count: ×0.92 cost (attacker) / ×0.92 losses (defender), loser ×1.08; Blitzkrieg ×0.75 / ×1.5 — designer |
+| Space | research 80k + 300U / 60 s; station 40k (+30k·n^1.2), rocket every 25 s ÷ level; rocket 20k; satellite 8k; orbital = Orbital weapon price; expedition 15k + 5k troops, 22 s flight; re-entry booster on a pad: −50 %; orbital alignment 8 + 30 s × |Δlon|/180; satellites ×0.75 orbital interception — designer |
+| Moon | 20 sectors; habitat +18 troops/s per level (cap 25k), mine +70 credits/s and +0.35 U/s per level, fort ×(1 + 0.6·level) defence, capital ×1.5; battles: 6 %/s attrition; a lunar capital keeps a nation alive without Earth |
+| Nuclear winter | starts at midnight: 120 months, +10 per nuclear/orbital hit; troops do not grow; fallen nations → unclaimed land + remnants (rebuild at 50 %); estimate ≥ 360 months → TOTAL NUCLEAR WINTER → lunar endgame; clears to 6:00 on the clock — designer |
+| Resistance | 5 groups (+6k, +50 % each more), 3.5 tiles/s; convoy theft 700–1,100 credits, +1 morale; sabotage 3–8k, +2–6 morale; detection 0.35 %/s × √(6000/occupier tiles) (×1.6 moving, ×3 after acting, ×2 near divisions or MG cones); rises when occupier strength ÷ (occupier + committed enemies) ≤ 45 % — designer |
 | Progression | XP and scrap ×2; a win adds one level and keeps in-level XP — designer |
 | Win | 80 % of the world's land, last nation/team standing, every survivor allied with you, or the largest nation when time runs out |
 
@@ -88,6 +92,8 @@ MIDNIGHT PROTOCOL is an original game. Its genre (real-time territory grand stra
 | `13b_divisions` | divisions: spawn/refill from the troop pool, supply, training, front planning (`T`), stacking, per-tile combat modifiers, AI mobilisation |
 | `14_naval` | trade ships, warships, transports |
 | `15_weapons` | research, silos, missiles, radar detection, interception, detonations, fallout, EMP |
+| `15c_space` | space program, rockets and re-entry, satellites and target intel, orbital weapons in orbit, the Moon (sectors, buildings, battles, AI, lunar endgame) |
+| `19b_resistance` | Partisan War's Resistance: partisan groups, theft, sabotage, detection, the occupier's hold, rising |
 | `15b_emplacements` | MG placements (aimed cones, fire, suppression, anti-drone) and drone hubs (support, swarms, bursts, debuff zones) |
 | `16_diplo` | alliances, truces, embargoes, betrayal, Global Council |
 | `17_weather` | storm fronts |

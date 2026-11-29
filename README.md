@@ -65,6 +65,10 @@ An original, fully offline real-time grand strategy game in a single HTML file. 
 - **Sound:** all sound is synthesised with the Web Audio API: UI, hover ticks, building, invasions, radar, launches, sirens, detonations, naval alerts, ambience and menu music.
 - **Progression:** levels, ranks, daily and weekly missions, scrap, an armory of cosmetics, 5 loadouts, 20 commendations and 9 endings. XP and scrap rewards are doubled, and a win is an instant level-up that keeps the XP you already had inside the level.
 - **Nuked ground** shows a fading nuclear symbol for as long as its fallout lasts.
+- **Nuclear winter** is an event, not an ending: when the clock reaches midnight, ten years of ash begin (each further detonation or orbital hit adds ten months). Troops stop growing; a nation that falls leaves unclaimed land and remnants that can be rebuilt for half price. A winter estimated at thirty years is a **TOTAL NUCLEAR WINTER**: Earth is lost and the war continues on the Moon between nations with a lunar capital (none = no winner).
+- **Space program** (`B`): research it, build Space Stations (`P`) and Landing Pads (`Q`); rockets launch satellites (target intel with interception odds; orbital weapons intercepted 25% less), orbital weapons (paid up front, stored in orbit, align over the target before descending) and expeditions to the Moon. A booster that lands on a pad makes the next launch 50% cheaper. ORBIT and MOON views.
+- **The Moon:** sectors to plant flags on; habitats, mines, forts, pads and a lunar capital that keeps your nation alive if Earth falls; troops move and fight between neighbouring sectors; AI nations go there too.
+- **Partisan War's second life:** if your Partisan War nation falls, you keep playing as the Resistance — partisan groups rob convoys, sabotage buildings and earn morale; the occupier notices more easily when it is small. When its estimated hold on its war falls to 45% you rise again on your homeland, and nations fighting it are 45% more willing to ally or make a truce. Partisans also bleed occupiers 0.6 troops per tile per second (5× inside forts you built).
 
 ## Controls
 
@@ -76,6 +80,9 @@ An original, fully offline real-time grand strategy game in a single HTML file. 
 | Drag / wheel / minimap | Pan / zoom / jump |
 | `1`–`8` | City, Port, Factory, Hub, Enrichment, Fort, Warship, Silo |
 | `9` / `0` | MG Placement (click, then aim) / Drone Hub (click a hub to set targets) |
+| `P` / `Q` | Space Station / Landing Pad (needs the Space Program) |
+| `B` | Space program panel (MAP · ORBIT · MOON views) |
+| `V` | Show where every MG placement aims and your drone hubs reach |
 | `R` / `F` | Send an armoured / infantry division to the spot under the cursor (again = stack) |
 | `T` | Whole army to the front with the nation under the cursor; again = stand down |
 | Click a division flag | Select it (Shift adds); then click enemy land = objective, an enemy flag = engage, your land = move — no troops are sent |

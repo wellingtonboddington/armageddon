@@ -61,7 +61,7 @@
       troops: 0, credits: C.START_CREDITS, uranium: C.START_URANIUM,
       tiles: 0, sx: 0, sy: 0, sxx: 0, syy: 0, sxy: 0,
       border: new Set(),
-      st: { city: [], port: [], factory: [], hub: [], enrich: [], fort: [], silo: [], radar: [], sam: [], abm: [], laser: [], aegis: [], mg: [], drone: [] },
+      st: { city: [], port: [], factory: [], hub: [], enrich: [], fort: [], silo: [], radar: [], sam: [], abm: [], laser: [], aegis: [], mg: [], drone: [], station: [], pad: [] },
       levels: {},              // total levels owned per type (for cost ladder)
       research: {}, researching: null,
       allies: new Set(), truces: new Map(), embargo: new Set(), wars: new Set(),
@@ -412,15 +412,33 @@
   G.eliminate = function (vid, by) {
     const S = G.S, v = S.nations[vid];
     if (!v || !v.alive) return;
+    if (MP.Space && MP.Space.Moon.hasCapital(v)) { // the nation lives on from its lunar capital
+      if (v.earthLost) return;
+      v.earthLost = true; v.lastHitBy = by;
+      const a0 = S.nations[by], winter0 = !!S.winter;
+      for (const s of S.structs.slice()) if (s.owner === vid) G.removeStruct(s);
+      const tiles = []; for (let t = 0; t < World.N; t++) if (S.owner[t] === vid) tiles.push(t);
+      for (const t of tiles) G.setOwner(t, !winter0 && a0 && a0.alive ? by : 0, C.DUG_IN_SECONDS);
+      v.capital = -1;
+      for (const at of S.attacks) if (at.from === vid || at.to === vid) at.done = true;
+      MP.Game.wire('FLASH', `${v.name} HAS LOST EARTH — ITS LUNAR CAPITAL CARRIES THE NATION`, v.isPlayer ? 'bad' : 'flash');
+      if (v.isPlayer) { MP.Game.notify('moon.earthlost', { text: 'Our last ground on Earth has fallen. The lunar capital still stands — the nation lives on the Moon.', priority: 3 }); if (MP.Render.setView) MP.Render.setView('moon'); }
+      return;
+    }
     v.alive = false; v.eliminatedBy = by; v.eliminatedAt = S.t;
     // hand remaining land to the conqueror (or leave it)
     const a = S.nations[by];
+    // nuclear winter: a fallen nation's buildings become remnants (rebuildable at half price) and its land empties
+    const winter = !!S.winter;
+    for (const s of S.structs.slice()) if (s.owner === vid) {
+      if (winter) { S.remnants = S.remnants || new Map(); S.remnants.set(s.tile, { type: s.type, level: s.level, x: s.x, y: s.y, tile: s.tile }); }
+      G.removeStruct(s);
+    }
     if (v.tiles > 0) {
       const tiles = [];
       for (let t = 0; t < World.N; t++) if (S.owner[t] === vid) tiles.push(t);
-      for (const t of tiles) G.setOwner(t, a && a.alive ? by : 0, C.DUG_IN_SECONDS);
+      for (const t of tiles) G.setOwner(t, !winter && a && a.alive ? by : 0, winter ? 0 : C.DUG_IN_SECONDS);
     }
-    for (const s of S.structs.slice()) if (s.owner === vid) G.removeStruct(s);
     // stop its attacks
     for (const at of S.attacks) if (at.from === vid || at.to === vid) at.done = true;
     // wars transfer: the victim's enemies now distrust the conqueror; its allies resent it
