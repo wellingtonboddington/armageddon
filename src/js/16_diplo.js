@@ -93,7 +93,88 @@
       MP.Game.wire('CABLE', `${a.name} BROKE ITS ALLIANCE WITH ${b.name}`, 'betray');
       if (b.isPlayer) { MP.Game.notify('diplo.betrayed', { nation: a.name }); MP.SFX.play('betrayal'); S.stats.betrayals++; }
       if (a.isPlayer) { MP.Game.notify('diplo.we_betrayed', { nation: b.name }); MP.SFX.play('betrayal'); }
+      D.onBetrayal(a, b);
     } else D.agg('ALLIANCES BREAKING');
+  };
+
+  // ---------------- taking sides: an ally betrayed another ally ----------------
+  // Anyone allied to both the traitor and the betrayed may side with the betrayed: they break with the traitor
+  // WITHOUT being marked a traitor, the side they took remembers it (relations up), and they go to war on the traitor.
+  // The choice stays open for C.SIDE_WINDOW seconds, while both are alive and still allied to you.
+  C.SIDE_WINDOW = 180;
+  C.SIDE_OFFER_SECONDS = 45;
+  D.onBetrayal = function (a, b) {
+    const S = G.S;
+    S.sides = (S.sides || []).filter((x) => x.until > S.t);
+    const until = S.t + C.SIDE_WINDOW;
+    S.sides.push({ traitor: a.id, victim: b.id, until });
+    for (const c of S.nations) {
+      if (!c || !c.alive || !c.spawned || c === a || c === b || c.isAlien) continue;
+      if (!c.allies.has(a.id) || !c.allies.has(b.id)) continue;
+      if (c.isPlayer) D.offerSide(c, a, b);
+      else if (c.ai && !c.partner) { S.sideQueue = S.sideQueue || []; S.sideQueue.push({ c: c.id, a: a.id, b: b.id, at: S.t + 4 + S.rng() * 16 }); }
+    }
+  };
+  // the open side-taking choices for nation c against traitor a (returns the betrayed nation, or null)
+  D.sideAgainst = function (c, a) {
+    const S = G.S;
+    if (!S.sides || !c.allies.has(a.id)) return null;
+    for (const x of S.sides) {
+      if (x.traitor !== a.id || x.until <= S.t) continue;
+      const b = S.nations[x.victim];
+      if (b && b.alive && c.allies.has(b.id) && b.id !== c.id) return b;
+    }
+    return null;
+  };
+  D.takeSide = function (c, a, b) {
+    const S = G.S;
+    if (!c || !a || !b || !c.allies.has(a.id) || !a.alive) return false;
+    c.allies.delete(a.id); a.allies.delete(c.id);
+    S.roadsDirty = true;
+    G.addRel(a.id, c.id, -40); G.addRel(c.id, a.id, -30);
+    G.addRel(b.id, c.id, 35); G.addRel(c.id, b.id, 20);       // the side you took remembers it
+    if (b.ai && b.ai.grudge) b.ai.grudge.delete(c.id);
+    if (a.ai && a.ai.grudge) a.ai.grudge.set(c.id, 8);
+    MP.War.declareWar(c.id, a.id);
+    MP.Game.wire('CABLE', `${c.name} SIDES WITH ${b.name} AGAINST ${a.name}`, c.isPlayer || b.isPlayer ? 'good' : a.isPlayer ? 'bad' : 'cable');
+    if (c.isPlayer) { MP.Game.notify('diplo.side_taken', { text: `We stand with ${b.name}. ${a.name} betrayed them, and no one will call our break a betrayal.`, priority: 2 }); MP.SFX.play('alliance'); S.stats.sides = (S.stats.sides || 0) + 1; }
+    else if (b.isPlayer) { MP.Game.notify('diplo.side_us', { text: `${c.name} has broken with ${a.name} and stands with us.`, priority: 2 }); MP.SFX.play('alliance'); }
+    else if (a.isPlayer) { MP.Game.notify('diplo.side_against', { text: `${c.name} sided with ${b.name}. Our alliance with them is over, and they are coming for us.`, priority: 3 }); MP.SFX.play('betrayal'); }
+    // an AI that took a side goes after the traitor if it can reach it
+    if (c.ai && !c.isPlayer && MP.War.bordersWith(c.id, a.id) && c.troops > c.cap * 0.3) MP.War.launch(c.id, a.id, c.troops * 0.3);
+    for (let i = S.offers.length - 1; i >= 0; i--) if (S.offers[i].kind === 'side' && S.offers[i].from === a.id) S.offers.splice(i, 1);
+    MP.HUD && MP.HUD.renderOffers();
+    return true;
+  };
+  // an AI ally decides: how it feels about each side, whether together they can take the traitor, and its temper
+  D.aiSideScore = function (c, a, b) {
+    const pers = C.PERSONALITIES[c.personality] || C.PERSONALITIES.opportunist;
+    let s = (G.rel(c.id, b.id) - G.rel(c.id, a.id)) / 60;
+    s += strength(b) + strength(c) > strength(a) * 1.1 ? 0.35 : -0.35;
+    if (MP.War.bordersWith(c.id, a.id)) s += 0.15;
+    s += (pers.aggro - 0.5) * 0.6 + (pers.ally - 0.6) * 0.5;
+    return s;
+  };
+  D.tickSides = function () {
+    const S = G.S;
+    if (!S.sideQueue || !S.sideQueue.length) return;
+    for (let i = S.sideQueue.length - 1; i >= 0; i--) {
+      const q = S.sideQueue[i];
+      if (q.at > S.t) continue;
+      S.sideQueue.splice(i, 1);
+      const c = S.nations[q.c], a = S.nations[q.a], b = S.nations[q.b];
+      if (!c || !a || !b || !c.alive || !a.alive || !b.alive || !c.allies.has(a.id) || !c.allies.has(b.id)) continue;
+      if (D.aiSideScore(c, a, b) > 0.15 + S.rng() * 0.5) D.takeSide(c, a, b);
+    }
+  };
+  D.offerSide = function (p, a, b) {
+    const S = G.S;
+    if (!p || !p.alive || p.isAlien) return;
+    S.offers.push({ kind: 'side', from: a.id, victim: b.id, until: S.t + C.SIDE_OFFER_SECONDS, total: C.SIDE_OFFER_SECONDS });
+    MP.Game.notify('diplo.side_offer', { text: `${a.name} has betrayed ${b.name} — and we are allied to both. We can side with ${b.name}: break with ${a.name} and no one will call it betrayal.`, priority: 3 });
+    MP.Game.wire('CABLE', `${a.name} BETRAYED ${b.name} · YOU MAY TAKE ${b.name}'S SIDE`, 'betray');
+    MP.SFX.play('offer');
+    MP.HUD && MP.HUD.renderOffers();
   };
 
   D.formTruce = function (a, b) {
@@ -287,6 +368,12 @@
     const S = G.S, p = G.player(), b = S.nations[offer.from];
     const i = S.offers.indexOf(offer); if (i >= 0) S.offers.splice(i, 1);
     if (!b || !b.alive || !p) return;
+    if (offer.kind === 'side') {
+      const v = S.nations[offer.victim];
+      if (yes && v && v.alive) D.takeSide(p, b, v);
+      MP.HUD && MP.HUD.renderOffers();
+      return;
+    }
     if (yes) {
       if (offer.kind === 'ally') {
         if (D.allianceCount(p) >= C.ALLIANCE_MAX) { MP.Game.toast('Alliance limit reached', 'bad'); return; }
@@ -514,6 +601,8 @@
     if (S._pupT >= 1) { S._pupT = 0; D.tickPuppet(); }
     S._betT = (S._betT || 0) + dt;
     if (S._betT >= 5) { S._betT = 0; D.tickBetrayal(); }
+    S._sideT = (S._sideT || 0) + dt;
+    if (S._sideT >= 1) { S._sideT = 0; D.tickSides(); }
     S._aggT = (S._aggT || 0) + dt;
     if (S._aggT >= 8) { S._aggT = 0; D.flushAgg(); }
     D.tickCouncil(dt);

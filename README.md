@@ -53,6 +53,7 @@ An original, fully offline real-time grand strategy game in a single HTML file. 
 - **DEFCON 5→1 and the Doomsday Clock:** the clock starts at 12:00 to midnight. If it reaches 0:00, Nuclear Winter ends the match with no winner.
 - **Diplomacy:**
   - Alliances (up to 5), 3-minute truces, embargoes and gifts.
+  - **Taking sides:** when one of your allies betrays another, anyone allied to both (you or an AI) may side with the betrayed within 3:00. They break with the traitor without the TRAITOR mark, go to war with it, and the betrayed nation's relations with them rise. AI allies weigh their relations, whether the two of them can beat the traitor, a shared border and their temper. If you betray an ally you share with an AI, it may turn on you.
   - Betrayal is rare and flags the betrayer as a traitor.
   - Bots weigh your strength, borders and history before accepting an offer.
   - A party replaces your alliances. Either take 2 partner bots, whose doctrines and drop zones are assigned by the game, or 1 **PUPPET-STATE** whose doctrine you pick and whose location you click during spawn.

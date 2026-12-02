@@ -542,6 +542,8 @@
       opts.push({ id: 'askCredits', label: 'Ask Credits', icon: 'coin' });
       if (n.puppet) opts.push({ id: 'cede', label: 'Cede ' + Math.round(MP.Diplo.cedeOdds(p, n) * 100) + '%', icon: 'capital' });
       else opts.push({ id: 'ally', label: team ? (n.partner ? 'Party' : 'Team') : 'Break', icon: 'flag', dis: team });
+      const v = !team && MP.Diplo.sideAgainst(p, n); // it betrayed one of our allies: we may side against it
+      if (v) opts.push({ id: 'side', label: 'Side: ' + v.name.slice(0, 10), icon: 'nuke' });
       opts.push({ id: 'embargo', label: p.embargo.has(o) ? 'Lift' : 'Embargo', icon: 'coin' });
     } else if (!self && !watch) {
       const hasFriends = G.alive().some((x) => x.id !== p.id && x.ai && G.isAllied(x.id, p.id));
@@ -593,6 +595,11 @@
         else MP.Diplo.requestAlliance(p, n);
         break;
       case 'truce': MP.Diplo.requestTruce(p, n); break;
+      case 'side': {
+        const v = MP.Diplo.sideAgainst(p, n);
+        if (v) HUD.confirm(`Side with ${v.name} against ${n.name}?`, `${n.name} betrayed ${v.name}. Breaking with ${n.name} now is not a betrayal: no TRAITOR mark, ${v.name} will remember it, and you go to war with ${n.name}.`, () => MP.Diplo.takeSide(p, n, v));
+        break;
+      }
       case 'embargo': {
         const on = MP.Diplo.toggleEmbargo(p, n);
         MP.Game.wire('CABLE', on ? `EMBARGO ON ${n.name}` : `EMBARGO ON ${n.name} LIFTED`, 'embargo');
@@ -975,6 +982,20 @@
     for (const of of S.offers.slice(-3)) {
       const n = S.nations[of.from];
       if (!n) continue;
+      if (of.kind === 'side') { // an ally betrayed another ally: take the betrayed one's side?
+        const v = S.nations[of.victim]; if (!v) continue;
+        const el = h('div', { class: 'offer side panel brk' },
+          h('div', { class: 'of-l' }, h('img', { src: MP.Icons.url('flag', '#ff4433', 32), class: 'ico' }),
+            h('div', null, h('div', { class: 'of-n', html: MP.Flags.img(n.flag, 'flag sm') + ' ' + U.esc(n.name) + ' <span class="red">BETRAYED</span> ' + MP.Flags.img(v.flag, 'flag sm') + ' ' + U.esc(v.name) }),
+              h('div', { class: 'of-k' }, 'TAKE ' + v.name + "'S SIDE? NO TRAITOR MARK"),
+              h('div', { class: 'of-bar' }, h('i', { 'data-offer': '1' })))),
+          h('button', { class: 'btn accept', onclick: () => MP.Diplo.answerOffer(of, true) }, '⚔ SIDE WITH ' + v.name.slice(0, 14)),
+          h('button', { class: 'btn decline', onclick: () => MP.Diplo.answerOffer(of, false) }, '✕ STAY OUT'),
+          h('button', { class: 'btn sm info', title: 'Dossier', onclick: () => HUD.showNationInfo(n.id) }, 'i'));
+        el._offer = of;
+        box.appendChild(el);
+        continue;
+      }
       const el = h('div', { class: 'offer panel brk' },
         h('div', { class: 'of-l' }, h('img', { src: MP.Icons.url(of.kind === 'ally' ? 'flag' : 'shield', '#3ee6ff', 32), class: 'ico' }),
           h('div', null, h('div', { class: 'of-n', html: MP.Flags.img(n.flag, 'flag sm') + ' ' + U.esc(n.name) }), h('div', { class: 'of-k' }, of.kind === 'ally' ? 'OFFERS AN ALLIANCE' : 'OFFERS A TRUCE'),
