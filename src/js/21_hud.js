@@ -98,6 +98,8 @@
     // hourglass icon (inline SVG — glyph set has none)
     root.querySelector('.st-row2 .chip').innerHTML = `<svg class="ico" viewBox="0 0 16 16"><path d="M4 2h8v2.5L9.3 8 12 11.5V14H4v-2.5L6.7 8 4 4.5z" fill="none" stroke="#ece6cf" stroke-width="1.4"/><path d="M6 12.5h4L8 10z" fill="#ffd21f"/></svg><b id="h-match">40:00</b>`;
     els['h-match'] = q('h-match');
+    // commanding the Void Armada: the landfall chip brings the fleet down at once
+    els['h-peace-wrap'].addEventListener('click', () => { const S = G.S, p = G.player(); if (S && p && p.isAlien && !S.alienLanded && MP.Game.landNow()) MP.SFX.play('click'); });
     HUD.buildBuildBar();
     HUD.buildDock();
     HUD.bindInput();
@@ -328,6 +330,7 @@
     }
     if (MP.Render.view === 'moon') { HUD.moonClick(e); return; }
     if (MP.Render.view === 'orbit') { HUD.orbitClick(e); return; }
+    if (p.isAlien && !S.alienLanded) { MP.Game.chooseLandfall(H.t); return; }
     if (S.phase === 'spawn') { MP.Game.playerSpawn(H.t, e.shiftKey); return; }
     if (S.resist) { HUD.resistClick(e); return; }
     if (!p.alive) return;
@@ -542,13 +545,14 @@
       opts.push({ id: 'embargo', label: p.embargo.has(o) ? 'Lift' : 'Embargo', icon: 'coin' });
     } else if (!self && !watch) {
       const hasFriends = G.alive().some((x) => x.id !== p.id && x.ai && G.isAllied(x.id, p.id));
+      const talk = !p.isAlien && !n.isAlien; // the Void Armada does not negotiate, either way
       opts.push({ id: 'attack', label: 'Attack', icon: 'jet' });
       opts.push({ id: 'boat', label: 'Boat', icon: 'warship' });
-      opts.push({ id: 'ally', label: 'Ally', icon: 'flag' });
-      opts.push({ id: 'truce', label: 'Truce', icon: 'shield', dis: G.hasTruce(p.id, o) });
-      opts.push({ id: 'target', label: p.targetId === o ? 'Untarget' : 'Target', icon: 'nuke', dis: !hasFriends });
+      if (talk) opts.push({ id: 'ally', label: 'Ally', icon: 'flag' });
+      if (talk) opts.push({ id: 'truce', label: 'Truce', icon: 'shield', dis: G.hasTruce(p.id, o) });
+      if (!p.isAlien) opts.push({ id: 'target', label: p.targetId === o ? 'Untarget' : 'Target', icon: 'nuke', dis: !hasFriends });
       opts.push({ id: 'front', label: p.divPlan && p.divPlan.enemy === o ? 'Stand down' : 'Front (T)', icon: 'tank', dis: !MP.War.bordersWith(p.id, o) });
-      opts.push({ id: 'embargo', label: p.embargo.has(o) ? 'Lift' : 'Embargo', icon: 'coin' });
+      if (!p.isAlien) opts.push({ id: 'embargo', label: p.embargo.has(o) ? 'Lift' : 'Embargo', icon: 'coin' });
     }
     opts.push({ id: 'focus', label: 'Focus', icon: 'capital' });
     const R = 92;
@@ -989,7 +993,7 @@
     el.innerHTML = `<div class="ph"><span class="t">GLOBAL COUNCIL · SESSION</span><span id="cc-t"></span></div>
       <h3>${U.esc(res.name)}</h3><p>${U.esc(res.desc)}</p>${res.targetName ? `<p class="dim">Subject: <b>${U.esc(res.targetName)}</b></p>` : ''}
       <div class="cc-bar"><i id="cc-bar"></i></div>
-      <div class="cc-votes">${G.player() && G.player().alive && G.S.opts.mode !== 'watch' ? `<button class="btn yes" data-v="yes">AYE</button><button class="btn no" data-v="no">NAY</button><button class="btn" data-v="abstain">ABSTAIN</button>` : '<span class="dim">OBSERVING</span>'}</div>`;
+      <div class="cc-votes">${G.player() && G.player().alive && !G.player().isAlien && G.S.opts.mode !== 'watch' ? `<button class="btn yes" data-v="yes">AYE</button><button class="btn no" data-v="no">NAY</button><button class="btn" data-v="abstain">ABSTAIN</button>` : '<span class="dim">OBSERVING</span>'}</div>`;
     el.onclick = (e) => {
       const b = e.target.closest('button[data-v]'); if (!b) return;
       MP.Diplo.playerVote(b.dataset.v);
@@ -1207,19 +1211,29 @@
     setT(els['h-clock'], U.fmtTime(S.clock));
     els['h-clock'].className = S.clock < 120 ? 'red' : S.clock < 300 ? 'amber' : '';
     setH(els['h-clockface'], clockFace(S.clock));
-    if (S.phase === 'spawn') { setT(els['h-peace'], U.fmtTime(S.spawnLeft)); els['h-peace-wrap'].title = 'Choose your spawn'; }
-    else if (S.alienId && !S.alienLanded) { setT(els['h-peace'], 'LANDFALL ' + U.fmtTime(S.alienLeft != null ? S.alienLeft : S.alienGrace)); els['h-peace-wrap'].title = 'The Void Armada lands when this reaches zero'; els['h-peace-ico'].src = MP.Icons.url('orbit', '#7dff5a', 32); }
+    els['h-peace-wrap'].classList.toggle('land-now', !!(p && p.isAlien && !S.alienLanded));
+    if (S.phase === 'spawn' && !(p && p.isAlien)) { setT(els['h-peace'], U.fmtTime(S.spawnLeft)); els['h-peace-wrap'].title = 'Choose your spawn'; }
+    else if (S.alienId && !S.alienLanded) {
+      const cmd = p && p.isAlien;
+      setT(els['h-peace'], (cmd ? 'LAND NOW · ' : 'LANDFALL ') + U.fmtTime(S.alienLeft != null ? S.alienLeft : S.alienGrace));
+      els['h-peace-wrap'].title = cmd ? 'Click to bring the fleet down now (otherwise it lands when this reaches zero)' : 'The Void Armada lands when this reaches zero';
+      els['h-peace-ico'].src = MP.Icons.url('orbit', '#7dff5a', 32);
+    }
     else if (S.defcon === 5 && S.opts.nukes !== false) { setT(els['h-peace'], U.fmtTime(Game.peaceLeft())); els['h-peace-wrap'].title = 'Peace timer — weapons unlock at DEFCON 4'; }
     else if (S.opts.council) { setT(els['h-peace'], S.council.active ? 'VOTE' : U.fmtTime(S.council.next)); els['h-peace-wrap'].title = 'Next Global Council session'; els['h-peace-ico'].src = MP.Icons.url('capital', '#ffd21f', 32); }
     else setT(els['h-peace'], '—');
     // spawn banner
     const pupN = S.puppetId ? S.nations[S.puppetId] : null;
-    if (S.phase === 'spawn' && p && !HUD.mode) {
+    if (p && p.isAlien && !S.alienLanded && !HUD.mode) {
+      const left = S.phase === 'spawn' ? S.alienGrace : Math.max(0, S.alienLeft != null ? S.alienLeft : S.alienGrace);
+      HUD.banner(`<b>CHOOSE YOUR LANDFALL</b> · ${S.alienChosen ? 'site set — click again to move it' : 'click any land'} · the fleet lands in ${U.fmtTime(left)} · <b>LAND NOW</b> at the top comes down at once`);
+    } else if (S.phase === 'spawn' && p && !HUD.mode) {
       if (S.opts.map === 'preset') HUD.banner(p.spawned ? (pupN ? `<b>YOU LEAD ${U.esc(p.name)}</b> · click another country for your PUPPET-STATE · shift-click re-picks yours · ${Math.ceil(S.spawnLeft)}s` : `<b>YOU LEAD ${U.esc(p.name)}</b> · shift-click another country to switch · ${Math.ceil(S.spawnLeft)}s`) : `<b>TAKE COMMAND</b> · click any country to lead it · ${Math.ceil(S.spawnLeft)}s`);
       else if (pupN && p.spawned) HUD.banner(`<b>PLACE YOUR PUPPET-STATE</b> · click land for ${U.esc(pupN.name)}${pupN.spawned ? ' (click again to move it)' : ''} · shift-click moves your nation · ${Math.ceil(S.spawnLeft)}s`);
       else HUD.banner(`<b>CHOOSE YOUR GROUND</b> · click land to place your nation · ${Math.ceil(S.spawnLeft)}s`);
     }
     else if (S.phase === 'play' && !HUD.mode && els['h-banner'].style.display !== 'none' && els['h-banner-t'].textContent.startsWith('CHOOSE')) HUD.banner(null);
+    else if (p && p.isAlien && S.alienLanded && !HUD.mode && els['h-banner'].style.display !== 'none' && els['h-banner-t'].textContent.startsWith('CHOOSE')) HUD.banner(null);
     // land
     const pct = p ? 100 * p.tiles / S.landTotal : 0;
     const bloc = (S.blocSize || 1) > 1 ? S.blocPct || 0 : pct;

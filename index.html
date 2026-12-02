@@ -70,6 +70,10 @@ img.ico, svg.ico { width: 14px; height: 14px; vertical-align: -2px; image-render
 .st-row2 b { font-weight: 600; }
 .clock b.red { color: var(--red); animation: blink 1s steps(2) infinite; } .clock b.amber { color: var(--y2); }
 .peace b { color: #6fb8ff; }
+.peace.land-now { cursor: pointer; border: 1px solid #7dff5a; padding: 1px 6px; animation: landpulse 1.6s ease-in-out infinite; }
+.peace.land-now b { color: #7dff5a; }
+.peace.land-now:hover { background: rgba(125,255,90,0.15); }
+@keyframes landpulse { 0%, 100% { box-shadow: 0 0 0 rgba(125,255,90,0); } 50% { box-shadow: 0 0 10px rgba(125,255,90,0.55); } }
 .landbar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; }
 .landbar .bar { flex: 1; height: 5px; overflow: visible; }
 .landbar .ms { position: absolute; top: -3px; width: 1px; height: 11px; background: var(--dim); }
@@ -537,6 +541,24 @@ body.watch .hud-bc .buildbar, body.watch .hud-bc .stats, body.watch #h-dock, bod
 .rs-hold .bar s { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #fff; text-decoration: none; }
 .rs-hold b { color: var(--text); }
 @media (max-width: 1300px) { .space-panel { right: 290px; width: 320px; } }
+
+/* option cards: WORLD, YOUR SIDE, ALIEN INVASION */
+.choice-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 6px; margin-bottom: 8px; }
+.choice { display: flex; gap: 10px; align-items: center; text-align: left; background: #15130d; border: 1px solid var(--line2); padding: 9px 11px; cursor: pointer; color: var(--text); }
+.choice .ico { width: 30px; height: 30px; flex: none; }
+.choice b { display: block; font: 800 13px var(--head); letter-spacing: .06em; }
+.choice span { display: block; font-size: 10px; color: var(--dim); line-height: 1.45; margin-top: 2px; }
+.choice:hover { border-color: var(--y); }
+.choice.on { border-color: var(--y); background: #2a240c; box-shadow: 0 0 0 1px var(--y); }
+.choice.on b { color: var(--y); }
+.choice.alien:hover { border-color: #7dff5a; }
+.choice.alien.on { border-color: #7dff5a; background: #13240c; box-shadow: 0 0 0 1px #7dff5a; }
+.choice.alien.on b { color: #b8ff9a; }
+.op-note { font-size: 11px; line-height: 1.55; margin: 4px 0 8px; }
+.op-note b { color: #b8ff9a; }
+.cr-ctry { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--dim); letter-spacing: .08em; margin-bottom: 8px; }
+.cr-ctry select { background: #0d0c08; color: var(--text); border: 1px solid var(--line2); font: inherit; padding: 6px; }
+#cr-body h4, #op-body h4 { margin: 10px 0 6px; }
 
 /* ==== src/advisor/advisor.css ==== */
 /* MIDNIGHT PROTOCOL — VESPER advisor. Every selector is .vsp- prefixed; colours come from the host palette. */
@@ -2184,6 +2206,11 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     satellite(c) {
       c.fillRect(0.4, 0.4, 0.2, 0.2); c.fillRect(0.06, 0.44, 0.3, 0.12); c.fillRect(0.64, 0.44, 0.3, 0.12);
       c.lineWidth = 0.05; c.beginPath(); c.moveTo(0.5, 0.4); c.lineTo(0.5, 0.2); c.stroke(); c.beginPath(); c.arc(0.5, 0.18, 0.05, 0, 7); c.fill();
+    },
+    globe(c) { // a world with meridians and parallels
+      c.lineWidth = 0.07; c.beginPath(); c.arc(0.5, 0.5, 0.4, 0, 7); c.stroke();
+      c.beginPath(); c.ellipse(0.5, 0.5, 0.17, 0.4, 0, 0, 7); c.stroke();
+      c.beginPath(); c.moveTo(0.1, 0.5); c.lineTo(0.9, 0.5); c.moveTo(0.18, 0.3); c.lineTo(0.82, 0.3); c.moveTo(0.18, 0.7); c.lineTo(0.82, 0.7); c.stroke();
     },
     moon(c) { c.beginPath(); c.arc(0.5, 0.5, 0.4, 0, 7); c.fill(); c.fillStyle = '#000'; for (const [x, y, r] of [[0.38, 0.4, 0.08], [0.62, 0.58, 0.06], [0.48, 0.66, 0.05]]) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); } c.fillStyle = '#fff'; },
     mg(c) { // machine gun on a tripod
@@ -8364,7 +8391,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
   D.pending = [];
   D.requestAlliance = function (p, b) {
     const S = G.S;
-    if (b.isAlien) { MP.Game.toast('The Void Armada does not negotiate', 'bad'); MP.SFX.play('decline'); return; }
+    if (b.isAlien || p.isAlien) { MP.Game.toast('The Void Armada does not negotiate', 'bad'); MP.SFX.play('decline'); return; }
     if (S.opts.party && S.opts.party.length) { MP.Game.notify('diplo.party_no_alliance', {}); MP.Game.toast('Your party forfeits alliances', 'bad'); return; }
     if (S.opts.mode === 'teams') { MP.Game.toast('Teams are fixed in this mode', 'bad'); return; }
     if (D.allianceCount(p) >= C.ALLIANCE_MAX) { MP.Game.notify('diplo.alliance_cap', {}); MP.Game.toast('Alliance limit reached (' + C.ALLIANCE_MAX + ')', 'bad'); return; }
@@ -8375,7 +8402,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
   };
   D.requestTruce = function (p, b) {
     const S = G.S;
-    if (b.isAlien) { MP.Game.toast('The Void Armada does not negotiate', 'bad'); MP.SFX.play('decline'); return; }
+    if (b.isAlien || p.isAlien) { MP.Game.toast('The Void Armada does not negotiate', 'bad'); MP.SFX.play('decline'); return; }
     if (D.pending.some((x) => x.to === b.id && x.kind === 'truce')) return;
     D.pending.push({ kind: 'truce', from: p.id, to: b.id, at: S.t + 1 + S.rng() * 3 });
     MP.Game.toast(`Truce proposed to ${b.name}`, 'info');
@@ -8416,7 +8443,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
   // bot → player offer
   D.offerToPlayer = function (b, kind) {
     const S = G.S, p = G.player();
-    if (!p || !p.alive) return;
+    if (!p || !p.alive || p.isAlien || b.isAlien) return; // nobody talks to the Void Armada
     if (S.offers.some((o) => o.from === b.id && o.kind === kind)) return;
     if (kind === 'ally' && (D.allianceCount(p) >= C.ALLIANCE_MAX || (S.opts.party && S.opts.party.length) || S.opts.mode === 'teams')) return;
     S.offers.push({ kind, from: b.id, until: S.t + C.OFFER_SECONDS, total: C.OFFER_SECONDS });
@@ -9245,7 +9272,19 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
   };
 
   // ---------------- setup ----------------
+  Game.TEAM_COLORS = [[255, 196, 40], [80, 170, 255], [255, 90, 80], [130, 230, 110]];
+  // match options: any mode (ffa / teams / watch) on either world (generated or pre-set countries), with or without
+  // the alien invasion, defending Earth or commanding the Void Armada. Old saves used mode 'alien'.
+  Game.normalizeOpts = function (opts) {
+    if (opts.mode === 'alien') { opts.mode = 'ffa'; opts.aliens = true; }
+    if (opts.aliens && opts.alienSide !== 'armada') opts.alienSide = 'earth';
+    if (opts.mode === 'watch' || !opts.aliens) opts.alienSide = opts.aliens ? 'earth' : null;
+    if (opts.alienSide === 'armada') { opts.party = []; if (opts.player) opts.player.country = 0; }
+    return opts;
+  };
+  Game.alienPlayer = () => { const S = G.S, p = S && G.player(); return p && p.isAlien ? p : null; };
   Game.newMatch = function (opts) {
+    Game.normalizeOpts(opts);
     const S = G.create(opts);
     for (const d of World.deposits) { d.plant = null; d.owner = 0; }
     MP.Diplo.pending = [];
@@ -9257,10 +9296,16 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     const flags = MP.Flags.countryCodes();
     const persKeys = Object.keys(C.PERSONALITIES);
     const teamCount = opts.mode === 'teams' ? (opts.teams || 2) : 0;
-    const TEAM_COLORS = [[255, 196, 40], [80, 170, 255], [255, 90, 80], [130, 230, 110]];
+    const TEAM_COLORS = Game.TEAM_COLORS;
     const usedNames = new Set();
     let player = null;
-    if (opts.mode !== 'watch') {
+    const armada = opts.aliens && opts.alienSide === 'armada';
+    if (armada) {
+      // you command the Void Armada: no country, no party, no team — you choose where it lands
+      player = G.addNation({ name: 'VOID ARMADA', flag: C.ALIEN_FLAG, color: [125, 255, 90], isPlayer: true, isBot: false, isAlien: true, doctrine: 'blitzkrieg',
+        pattern: 'none', missileStyle: prof.missile, detonation: prof.detonation, team: 0 });
+      usedNames.add('VOID ARMADA');
+    } else if (opts.mode !== 'watch') {
       player = G.addNation({ name: prof.name, flag: prof.flag, color: prof.color.slice(), isPlayer: true, isBot: false, doctrine: prof.doctrine,
         pattern: prof.pattern, missileStyle: prof.missile, detonation: prof.detonation, team: teamCount ? 1 : (opts.party && opts.party.length ? 1 : 0) });
       usedNames.add(prof.name);
@@ -9272,7 +9317,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     const partyNations = [];
     for (const pt of partyList) {
       // a puppet, or any party member in the pre-set / alien modes, gets the doctrine you chose for it
-      const doctrine = puppetMode || preset || opts.mode === 'alien' ? (pt.doctrine || 'homeland') : C.DOCTRINES[rng.int(C.DOCTRINES.length)].id;
+      const doctrine = puppetMode || preset || opts.aliens ? (pt.doctrine || 'homeland') : C.DOCTRINES[rng.int(C.DOCTRINES.length)].id;
       const n = G.addNation({ name: pt.name, flag: pt.flag, color: U.mix(prof.color, [255, 255, 255], 0.35 + 0.15 * (S.nations.length % 2)), partner: true,
         puppet: puppetMode, doctrine, personality: puppetMode ? 'hawk' : 'expansionist', difficulty: opts.difficulty, team: player.team || 1 });
       n.donations = 0; n.giftedT = 0; n.giftedC = 0; n.wantCountry = pt.country || 0;
@@ -9284,6 +9329,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     if (player) {
       player.skills = (prof.skills || []).slice();
       player.mods = G.computeMods(player);
+      if (armada) Game.alienMods(player);
       player.troops = C.START_TROOPS * G.mod(player, 'startTroops');
     }
     let ni = 0;
@@ -9302,8 +9348,8 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
         doctrine: docs[rng.int(docs.length)].id, team, pattern: rng() < 0.15 ? 'hazard' : 'none' });
       MP.AI.init(n);
     }
-    if (player && teamCount) player.color = TEAM_COLORS[0].slice();
-    if (opts.mode === 'alien') Game.setupAliens(S, opts, rng);
+    if (player && teamCount && !armada) player.color = TEAM_COLORS[0].slice();
+    if (opts.aliens) Game.setupAliens(S, opts, rng, armada ? player : null);
     G.initRelations();
     // teams are allied by construction (team id)
     S.spawnSchedule = [];
@@ -9326,10 +9372,13 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     MP.Advisor && MP.Advisor.reset();
     MP.Advisor && MP.Advisor.setMode(opts.mode === 'watch' ? 'game' : 'game');
     Game.notify('game.start', {});
-    if (opts.mode !== 'watch') Game.tut('tut.spawn');
+    if (opts.mode !== 'watch' && !armada) Game.tut('tut.spawn');
     Game.wire('FLASH', `WIRE ONLINE · JAN ${C.START_YEAR} · DEFCON 5`, 'flash');
-    if (opts.mode !== 'watch') Game.wire('ADVISOR', preset ? (player && player.spawned ? `YOU LEAD ${player.name}` : 'CLICK A COUNTRY TO TAKE COMMAND OF IT') : 'CLICK LAND TO PLACE YOUR NATION', 'advisor');
-    if (opts.mode === 'alien') Game.wire('RADAR', `UNIDENTIFIED SIGNALS IN HIGH ORBIT · CONTACT IN ${U.fmtTime(S.alienGrace)}`, 'radar');
+    if (armada) {
+      Game.wire('ADVISOR', `YOU COMMAND THE VOID ARMADA · CLICK LAND TO CHOOSE YOUR LANDFALL · LANDING IN ${U.fmtTime(S.alienGrace)}`, 'advisor');
+      Game.notify('alien.command', { text: `The fleet is in high orbit. Click anywhere on land to choose where we come down — or the fleet picks a site itself. We land in ${U.fmtTime(S.alienGrace)}, or the moment you click LAND NOW at the top.`, priority: 3 });
+    } else if (opts.mode !== 'watch') Game.wire('ADVISOR', preset ? (player && player.spawned ? `YOU LEAD ${player.name}` : 'CLICK A COUNTRY TO TAKE COMMAND OF IT') : 'CLICK LAND TO PLACE YOUR NATION', 'advisor');
+    if (opts.aliens && !armada) Game.wire('RADAR', `UNIDENTIFIED SIGNALS IN HIGH ORBIT · CONTACT IN ${U.fmtTime(S.alienGrace)}`, 'radar');
     MP.SFX.startAmbient();
     MP.Render.focusWorld();
     return S;
@@ -9338,6 +9387,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
   Game.playerSpawn = function (t, moveSelf) {
     const S = G.S, p = G.player();
     if (!p || S.phase !== 'spawn') return false;
+    if (p.isAlien) return Game.chooseLandfall(t);
     const pup = S.puppetId ? S.nations[S.puppetId] : null;
     if (S.opts.map === 'preset') {
       const o = S.owner[t];
@@ -9384,7 +9434,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       if (!n.isPlayer && !n.puppet && !n.partner) return;
       n.name = c.name.slice(0, 24); if (c.flag) n.flag = c.flag;
     };
-    if (player && opts.player.country) { const c = list.find((x) => x.i === opts.player.country); if (c) assign(player, c); }
+    if (player && !player.isAlien && opts.player.country) { const c = list.find((x) => x.i === opts.player.country); if (c) assign(player, c); }
     for (const n of partyNations) if (n.wantCountry) { const c = list.find((x) => x.i === n.wantCountry && !byIdx.has(x.i)); if (c) assign(n, c); }
     for (const c of list) {
       if (byIdx.has(c.i)) continue;
@@ -9417,6 +9467,27 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       n.levels.city = 1 + Math.min(2, Math.floor(n.tiles / 15000));
     }
     S.presetMode = true;
+    if (opts.mode === 'teams') Game.presetTeams(S, opts.teams || 2, player);
+  };
+  // TEAMS on real countries: regional blocs of roughly equal land, west to east; your bloc is team 1
+  Game.presetTeams = function (S, k, player) {
+    const ns = S.nations.filter((n) => n && n.tiles > 0 && !n.isAlien && !n.partner).sort((a, b) => a.sx / a.tiles - b.sx / b.tiles);
+    let total = 0; for (const n of ns) total += n.tiles;
+    let acc = 0;
+    for (const n of ns) { n.team = Math.min(k - 1, Math.floor((acc + n.tiles / 2) / total * k)) + 1; acc += n.tiles; }
+    if (player && player.tiles > 0 && player.team !== 1) Game.swapTeams(player.team, 1, player);
+    if (player && !player.isAlien) player.team = 1;
+    Game.paintTeams(S);
+  };
+  Game.swapTeams = function (a, b, keep) {
+    for (const n of G.S.nations) if (n && n !== keep && !n.partner && !n.isPlayer) { if (n.team === a) n.team = b; else if (n.team === b) n.team = a; }
+  };
+  Game.paintTeams = function (S) {
+    for (const n of S.nations) {
+      if (!n || !n.team || n.isPlayer || n.partner || n.isAlien) continue;
+      n.baseColor = n.baseColor || n.color.slice();
+      n.color = U.mix(Game.TEAM_COLORS[(n.team - 1) % Game.TEAM_COLORS.length], n.baseColor, 0.22);
+    }
   };
 
   // `n` (player / party member, possibly landless) takes command of bot country `x`
@@ -9434,6 +9505,9 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     n.spawned = true; n.alive = true;
     x.alive = false; x.spawned = false; x.capital = -1;
     n.tookFrom = x.id;
+    if (S.opts.mode === 'teams' && n.isPlayer && x.team && n.team && x.team !== n.team) {
+      Game.swapTeams(x.team, n.team, n); Game.paintTeams(S); MP.Render.redrawAll();
+    }
     MP.Render.centerOn(n.capX, n.capY, Math.max(2.5, MP.Render.cam.z));
   };
   Game.transferAll = function (from, to) {
@@ -9450,13 +9524,21 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
 
   // ---------------- ALIEN INVASION ----------------
   C.ALIEN_FLAG = 'f:070a06|ring:7dff5a@0.5,0.5,0.34|disc:7dff5a@0.5,0.5,0.12|rect:7dff5a@0,0.47,0.2,0.06|rect:7dff5a@0.8,0.47,0.2,0.06';
-  Game.setupAliens = function (S, opts, rng) {
-    const n = G.addNation({ name: 'VOID ARMADA', flag: C.ALIEN_FLAG, color: [125, 255, 90], isAlien: true, personality: 'hawk', difficulty: 'nightmare', doctrine: 'blitzkrieg' });
-    // juggernaut: hyper-fast construction, 5× economy, orbital strikes from the first minute
+  // juggernaut: hyper-fast construction, 5× economy, orbital strikes from the first minute
+  Game.alienMods = function (n) {
     Object.assign(n.mods, { income: 5, uranium: 5, growth: 2, cap: 2.5, buildSpeed: 0.1, attackSpeed: 1.15, orbitalCd: 0.35, nukeDamage: 0.7, alien: 1, intercept: 1.2, defendCost: 1.3 });
-    MP.AI.init(n);
+  };
+  // the landfall countdown: 0:30 on pre-set countries (the world starts grown), 5:00 on a generated world, or as set in a custom match
+  Game.alienGraceFor = (opts) => (opts.alienGrace > 0 ? opts.alienGrace : opts.map === 'preset' ? 30 : 300);
+  Game.setupAliens = function (S, opts, rng, commander) {
+    let n = commander;
+    if (!n) {
+      n = G.addNation({ name: 'VOID ARMADA', flag: C.ALIEN_FLAG, color: [125, 255, 90], isAlien: true, personality: 'hawk', difficulty: 'nightmare', doctrine: 'blitzkrieg' });
+      Game.alienMods(n);
+      MP.AI.init(n);
+    }
     S.alienId = n.id;
-    S.alienGrace = opts.map === 'preset' ? 30 : 300;
+    S.alienGrace = Game.alienGraceFor(opts);
     // the armada chooses its landfall while the world sets up: a broad, solid landmass
     let best = -1;
     for (let k = 0; k < 4000 && best < 0; k++) {
@@ -9470,17 +9552,48 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     }
     S.alienSite = best >= 0 ? best : World.nearestLand(1000, 400, 200);
   };
+  // the Armada's commander picks the landfall: any broad enough stretch of land, until the fleet comes down
+  Game.chooseLandfall = function (t) {
+    const S = G.S, p = G.player();
+    if (!p || !p.isAlien || S.alienLanded || t < 0) return false;
+    if (!World.land[t]) { Game.toast('The fleet must come down on land', 'bad'); MP.SFX.play('error'); return false; }
+    const x = t % World.W, y = (t / World.W) | 0;
+    let land = 0;
+    for (let dy = -30; dy <= 30; dy += 6) for (let dx = -30; dx <= 30; dx += 6) { const u = t + dx + dy * World.W; if (u >= 0 && u < World.N && World.land[u]) land++; }
+    if (land < 25) { Game.toast('Too small for the mothership — pick a broader landmass', 'bad'); MP.SFX.play('error'); return false; }
+    S.alienSite = t; S.alienChosen = true;
+    MP.Render.ping(x, y, [125, 255, 90]);
+    MP.SFX.play('click');
+    Game.wire('ADVISOR', `LANDFALL SET · ${S.owner[t] ? S.nations[S.owner[t]].name.toUpperCase() : 'OPEN GROUND'} · CLICK AGAIN TO MOVE IT`, 'good');
+    return true;
+  };
+  // the commander does not wait for the countdown
+  Game.landNow = function () {
+    const S = G.S, p = G.player();
+    if (!p || !p.isAlien || S.alienLanded || S.phase === 'over') return false;
+    S.alienGrace = Math.min(S.alienGrace, Game.elapsed());
+    S.alienRevealed = true;
+    if (S.phase === 'spawn') Game.toast('The fleet lands the moment the world has formed', 'info');
+    else Game.tickAliens();
+    return true;
+  };
   Game.tickAliens = function () {
     const S = G.S;
     if (!S.alienId || S.alienLanded) return;
     const left = S.alienGrace - Game.elapsed();
     S.alienLeft = left;
     const x = S.alienSite % World.W, y = (S.alienSite / World.W) | 0;
+    const cmd = S.nations[S.alienId] && S.nations[S.alienId].isPlayer;
     if (left <= 20 && !S.alienRevealed) {
       S.alienRevealed = true;
-      Game.wire('RADAR', 'UNIDENTIFIED CRAFT DESCENDING · LANDFALL IN 20s', 'bad');
-      Game.notify('alien.descend', { text: 'Something is coming down through the clouds. Twenty seconds.', priority: 3 });
-      MP.SFX.play('siren');
+      if (cmd) {
+        Game.wire('ADVISOR', 'DESCENT BEGUN · LANDFALL IN 20s · THEIR RADARS HAVE SEEN US', 'good');
+        Game.notify('alien.descend_cmd', { text: 'Descent begun. Twenty seconds — and they can see us coming now.', priority: 3 });
+      } else {
+        Game.wire('RADAR', 'UNIDENTIFIED CRAFT DESCENDING · LANDFALL IN 20s', 'bad');
+        Game.notify('alien.descend', { text: 'Something is coming down through the clouds. Twenty seconds.', priority: 3 });
+        MP.SFX.play('siren');
+      }
       MP.Render.ping(x, y, [125, 255, 90]);
     }
     if (left > 0) return;
@@ -9516,8 +9629,11 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     for (const o of S.nations) if (o && o.alive && o.id !== n.id) { o.wars.add(n.id); n.wars.add(o.id); }
     MP.FX.detonation(x, y, 30, 'Orbital', 'toxic');
     MP.SFX.play('orbital', x, y, 1);
-    Game.wire('FLASH', `LANDFALL · THE VOID ARMADA HAS ARRIVED`, 'bad');
-    Game.notify('alien.landed', { text: 'Landfall confirmed. They are not here to talk. Nobody is safe — and not everyone will fight them.', priority: 3 });
+    Game.wire('FLASH', `LANDFALL · THE VOID ARMADA HAS ARRIVED`, cmd ? 'good' : 'bad');
+    if (cmd) {
+      Game.notify('alien.landed_cmd', { text: 'Landfall. The base is up, every weapon is ready and the orbital platform is charged. Expand, build, and take their world — they will not negotiate, and neither do we.', priority: 3 });
+      MP.Render.centerOn(x, y, 4);
+    } else Game.notify('alien.landed', { text: 'Landfall confirmed. They are not here to talk. Nobody is safe — and not everyone will fight them.', priority: 3 });
     if (S.defcon > 4) Game.setDefcon(4);
     if (S.defcon > 3) Game.setDefcon(3);
     MP.Render.ping(x, y, [125, 255, 90]);
@@ -9575,7 +9691,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
   Game.beginPlay = function () {
     const S = G.S;
     const p = G.player();
-    if (p && !p.spawned) {
+    if (p && !p.spawned && !p.isAlien) {
       const t = MP.War.randomSpawnTile(S.rng);
       if (t >= 0) { MP.War.spawnAt(p, t); Game.toast('Auto-deployed', 'info'); MP.Render.centerOn(p.capX, p.capY, 5); }
     }
@@ -9583,7 +9699,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       // anyone still landless takes a random free country
       const free = () => G.alive().filter((x) => !x.isPlayer && !x.partner && !x.isAlien && x.tiles > 40);
       for (const n of S.nations) {
-        if (!n || n.spawned || !(n.isPlayer || n.partner)) continue;
+        if (!n || n.spawned || n.isAlien || !(n.isPlayer || n.partner)) continue;
         const f = free(); if (!f.length) continue;
         const pickN = f[S.rng.int(Math.min(f.length, 40))];
         Game.takeCountry(n, pickN);
@@ -9608,7 +9724,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       if (t >= 0) MP.War.spawnAt(n, t); else n.alive = false;
     }
     S.spawnSchedule = [];
-    for (const n of S.nations) if (n && !n.spawned) n.alive = false;
+    for (const n of S.nations) if (n && !n.spawned && !(n.isAlien && !S.alienLanded)) n.alive = false; // the Armada is still in orbit
     for (const n of S.nations) if (n && n.alive && G.has(n, 'spawnSilo')) Game.grantSilo(n);
     S.phase = 'play';
     S.playStart = S.t;
@@ -9934,10 +10050,12 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
         Game.endMatch(p && p.alive ? 'overrun' : 'eliminated', L.id); return;
       }
     }
+    // the Armada's commander is still in orbit: nothing below can end the match before it lands
+    const inOrbit = !!(p && p.alive && !p.spawned && p.isAlien && !S.alienLanded);
     // last standing
-    if (al.length <= 1) { Game.endMatch(al[0] && al[0].isPlayer ? 'last' : (p && p.alive ? 'last' : 'eliminated'), al[0] ? al[0].id : 0); return; }
+    if (al.length <= 1 && !inOrbit) { Game.endMatch(al[0] && al[0].isPlayer ? 'last' : (p && p.alive ? 'last' : 'eliminated'), al[0] ? al[0].id : 0); return; }
     // one alliance (or team) is all that is left
-    if (uniq.length === 1 && !pBloc) { Game.endMatch(p && G.isAllied(p.id, al[0].id) && S.opts.mode === 'teams' ? 'alliance' : 'eliminated', lead(uniq[0]).id); return; }
+    if (uniq.length === 1 && !pBloc && !inOrbit) { Game.endMatch(p && G.isAllied(p.id, al[0].id) && S.opts.mode === 'teams' ? 'alliance' : 'eliminated', lead(uniq[0]).id); return; }
     // the clock is running out: say plainly who would win on time (the largest alliance bloc, not the largest nation)
     const largest = () => { let best = null, bt = -1; for (const b of uniq) { const t = blocTiles(b); if (t > bt || (t === bt && b === pBloc)) { bt = t; best = b; } } return { best, bt }; };
     const left = Game.matchLeft();
@@ -10029,6 +10147,11 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     // spectators (watch mode, or watching on after you fell) get the result, not a defeat screen
     const already = !!S.recorded;
     if (S.opts.mode === 'watch' && kind !== 'winter') kind = 'observed';
+    // you commanded the Void Armada
+    if (p && p.isAlien && !S.endNote && kind !== 'resign' && kind !== 'observed') {
+      const won = Game.ENDINGS[kind].win || (kind === 'council' && S.councilWin);
+      S.endNote = won ? 'Earth belongs to the Void Armada.' : kind === 'winter' ? 'The world burned before the Armada could take it.' : 'Earth held. The Armada will not be coming back.';
+    }
     // the war ended while your resistance was still in the field
     if (kind === 'eliminated' && p && !p.alive && S.resist && !S.endNote) S.endNote = 'Your resistance was still in the field when the war was decided.';
     let win = Game.ENDINGS[kind].win;
@@ -10128,7 +10251,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       puppetId: S.puppetId || 0, ghostForts: Array.from(S.ghostForts.entries()), inverseForts: Array.from(S.inverseForts.entries()),
       winter: S.winter || null, remnants: S.remnants ? Array.from(S.remnants.entries()) : [], lunar: !!S.lunar, earthDead: !!S.earthDead,
       moon: MP.Space ? MP.Space.Moon.serialize() : null, resist: MP.Resist ? MP.Resist.serialize() : null,
-      alien: S.alienId ? { grace: S.alienGrace, site: S.alienSite, landed: !!S.alienLanded, revealed: !!S.alienRevealed } : null, presetMode: !!S.presetMode,
+      alien: S.alienId ? { grace: S.alienGrace, site: S.alienSite, landed: !!S.alienLanded, revealed: !!S.alienRevealed, chosen: !!S.alienChosen } : null, presetMode: !!S.presetMode,
       structs: S.structs.map((s) => ({ id: s.id, type: s.type, owner: s.owner, tile: s.tile, level: s.level, build: s.build, buildMax: s.buildMax,
         disabledUntil: s.disabledUntil - S.t, ammo: s.ammo, reload: s.reload, ready: s.ready, siloT: s.siloT, depositTile: s.depositTile, aim: s.aim, prio: s.prio, mode: s.mode })),
       attacks: S.attacks.filter((a) => !a.done).map((a) => ({ from: a.from, to: a.to, troops: a.troops })),
@@ -10173,6 +10296,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     }
   };
   Game.loadData = function (d) {
+    Game.normalizeOpts(d.opts);
     const S = G.create(d.opts);
     for (const dep of World.deposits) { dep.plant = null; dep.owner = 0; }
     S.rng.setState(d.rngState);
@@ -10195,14 +10319,14 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       if (nd.space) n.space = { sats: nd.space.sats, orbitals: nd.space.orbitals.map((o) => ({ id: o.id, lon0: o.lon0, born: o.born + S.t })), nextOrb: nd.space.nextOrb };
       n.earthLost = !!nd.earthLost; n.resisting = !!nd.resisting; n.risen = nd.risen || null;
       if (nd.capRuin) n.capRuin = { deadline: S.t + nd.capRuin.left, by: nd.capRuin.by, rebuildUntil: nd.capRuin.reb ? S.t + nd.capRuin.reb : 0 };
-      if (nd.isAlien) { n.isAlien = true; Object.assign(n.mods, { income: 5, uranium: 5, growth: 2, cap: 2.5, buildSpeed: 0.1, attackSpeed: 1.15, orbitalCd: 0.35, nukeDamage: 0.7, alien: 1, intercept: 1.2, defendCost: 1.3 }); S.alienId = n.id; }
+      if (nd.isAlien) { n.isAlien = true; Game.alienMods(n); S.alienId = n.id; }
       if (!n.isPlayer) { MP.AI.init(n); n.ai.grudge = new Map(nd.grudge || []); }
     }
     G.initRelations();
     if (d.relN === S.relN) S.relations.set(d.relations);
     S.puppetId = d.puppetId || 0;
     S.presetMode = !!d.presetMode;
-    if (d.alien) { S.alienGrace = d.alien.grace; S.alienSite = d.alien.site; S.alienLanded = d.alien.landed; S.alienRevealed = d.alien.revealed; }
+    if (d.alien) { S.alienGrace = d.alien.grace; S.alienSite = d.alien.site; S.alienLanded = d.alien.landed; S.alienRevealed = d.alien.revealed; S.alienChosen = !!d.alien.chosen; }
     if (d.home) S.home.set(U.rleDecode(d.home, World.N));
     if (d.prevOwner) S.prevOwner.set(U.rleDecode(d.prevOwner, World.N));
     if (d.ghostForts) S.ghostForts = new Map(d.ghostForts);
@@ -11760,14 +11884,16 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       if (dn && at.def > 0) placeNumber(g, -1, at.to, U.fmtInt(at.def), fs * 0.92, mine ? '#ffc2b8' : '#ffffff', U.rgb(dn.color));
     }
     // alien landfall marker
-    if (S.alienId && S.alienRevealed && !S.alienLanded) {
+    const cmdr = G.player() && G.player().isAlien;
+    if (S.alienId && (S.alienRevealed || cmdr) && !S.alienLanded) {
       const ax = S.alienSite % World.W, ay = (S.alienSite / World.W) | 0;
       const [sx, sy] = R.w2s(ax, ay);
       const r = 34 * cam.z, k = 0.5 + 0.5 * Math.sin(timeNow * 6);
       ctx.save(); ctx.strokeStyle = `rgba(125,255,90,${0.5 + 0.4 * k})`; ctx.lineWidth = 2.5; ctx.setLineDash([10, 6]); ctx.lineDashOffset = -timeNow * 30;
       ctx.beginPath(); ctx.arc(sx, sy, r, 0, 7); ctx.stroke(); ctx.setLineDash([]);
       ctx.beginPath(); ctx.moveTo(sx - r * 0.3, sy); ctx.lineTo(sx + r * 0.3, sy); ctx.moveTo(sx, sy - r * 0.3); ctx.lineTo(sx, sy + r * 0.3); ctx.stroke();
-      ctx.font = `800 14px ${MP.FONT_HEAD}`; ctx.textAlign = 'center'; ctx.fillStyle = '#7dff5a'; ctx.fillText('PROJECTED LANDFALL · ' + Math.max(0, Math.ceil(S.alienLeft || 0)) + 's', sx, sy - r - 8);
+      ctx.font = `800 14px ${MP.FONT_HEAD}`; ctx.textAlign = 'center'; ctx.fillStyle = '#7dff5a'; const leftS = Math.max(0, Math.ceil(S.phase === 'spawn' ? S.alienGrace : S.alienLeft != null ? S.alienLeft : S.alienGrace));
+      ctx.fillText((cmdr ? (S.alienChosen ? 'YOUR LANDFALL · ' : 'FLEET\'S PICK — CLICK LAND TO CHOOSE · ') + U.fmtTime(leftS) : 'PROJECTED LANDFALL · ' + leftS + 's'), sx, sy - r - 8);
       ctx.restore();
     }
     // breakout zones (Call for the Motherland)
@@ -12011,7 +12137,11 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     const H = MP.HUD, S = G.S;
     if (R.hover.t < 0) return;
     const mode = H && H.mode;
-    if (S.phase === 'spawn' && G.player() && !G.player().spawned) {
+    if (G.player() && G.player().isAlien && !S.alienLanded) { // the Armada's commander: preview the landing zone
+      const [sx, sy] = R.w2s(R.hover.x + 0.5, R.hover.y + 0.5);
+      ctx.strokeStyle = World.land[R.hover.t] ? 'rgba(125,255,90,0.85)' : 'rgba(255,68,51,0.8)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(sx, sy, 34 * cam.z, 0, 7); ctx.stroke();
+    } else if (S.phase === 'spawn' && G.player() && !G.player().spawned) {
       const [sx, sy] = R.w2s(R.hover.x + 0.5, R.hover.y + 0.5);
       const ok = MP.War.validSpawn(R.hover.t, 14);
       ctx.strokeStyle = ok ? 'rgba(255,210,31,0.9)' : 'rgba(255,68,51,0.8)'; ctx.lineWidth = 2;
@@ -12167,6 +12297,8 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     // hourglass icon (inline SVG — glyph set has none)
     root.querySelector('.st-row2 .chip').innerHTML = `<svg class="ico" viewBox="0 0 16 16"><path d="M4 2h8v2.5L9.3 8 12 11.5V14H4v-2.5L6.7 8 4 4.5z" fill="none" stroke="#ece6cf" stroke-width="1.4"/><path d="M6 12.5h4L8 10z" fill="#ffd21f"/></svg><b id="h-match">40:00</b>`;
     els['h-match'] = q('h-match');
+    // commanding the Void Armada: the landfall chip brings the fleet down at once
+    els['h-peace-wrap'].addEventListener('click', () => { const S = G.S, p = G.player(); if (S && p && p.isAlien && !S.alienLanded && MP.Game.landNow()) MP.SFX.play('click'); });
     HUD.buildBuildBar();
     HUD.buildDock();
     HUD.bindInput();
@@ -12397,6 +12529,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     }
     if (MP.Render.view === 'moon') { HUD.moonClick(e); return; }
     if (MP.Render.view === 'orbit') { HUD.orbitClick(e); return; }
+    if (p.isAlien && !S.alienLanded) { MP.Game.chooseLandfall(H.t); return; }
     if (S.phase === 'spawn') { MP.Game.playerSpawn(H.t, e.shiftKey); return; }
     if (S.resist) { HUD.resistClick(e); return; }
     if (!p.alive) return;
@@ -12611,13 +12744,14 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       opts.push({ id: 'embargo', label: p.embargo.has(o) ? 'Lift' : 'Embargo', icon: 'coin' });
     } else if (!self && !watch) {
       const hasFriends = G.alive().some((x) => x.id !== p.id && x.ai && G.isAllied(x.id, p.id));
+      const talk = !p.isAlien && !n.isAlien; // the Void Armada does not negotiate, either way
       opts.push({ id: 'attack', label: 'Attack', icon: 'jet' });
       opts.push({ id: 'boat', label: 'Boat', icon: 'warship' });
-      opts.push({ id: 'ally', label: 'Ally', icon: 'flag' });
-      opts.push({ id: 'truce', label: 'Truce', icon: 'shield', dis: G.hasTruce(p.id, o) });
-      opts.push({ id: 'target', label: p.targetId === o ? 'Untarget' : 'Target', icon: 'nuke', dis: !hasFriends });
+      if (talk) opts.push({ id: 'ally', label: 'Ally', icon: 'flag' });
+      if (talk) opts.push({ id: 'truce', label: 'Truce', icon: 'shield', dis: G.hasTruce(p.id, o) });
+      if (!p.isAlien) opts.push({ id: 'target', label: p.targetId === o ? 'Untarget' : 'Target', icon: 'nuke', dis: !hasFriends });
       opts.push({ id: 'front', label: p.divPlan && p.divPlan.enemy === o ? 'Stand down' : 'Front (T)', icon: 'tank', dis: !MP.War.bordersWith(p.id, o) });
-      opts.push({ id: 'embargo', label: p.embargo.has(o) ? 'Lift' : 'Embargo', icon: 'coin' });
+      if (!p.isAlien) opts.push({ id: 'embargo', label: p.embargo.has(o) ? 'Lift' : 'Embargo', icon: 'coin' });
     }
     opts.push({ id: 'focus', label: 'Focus', icon: 'capital' });
     const R = 92;
@@ -13058,7 +13192,7 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     el.innerHTML = `<div class="ph"><span class="t">GLOBAL COUNCIL · SESSION</span><span id="cc-t"></span></div>
       <h3>${U.esc(res.name)}</h3><p>${U.esc(res.desc)}</p>${res.targetName ? `<p class="dim">Subject: <b>${U.esc(res.targetName)}</b></p>` : ''}
       <div class="cc-bar"><i id="cc-bar"></i></div>
-      <div class="cc-votes">${G.player() && G.player().alive && G.S.opts.mode !== 'watch' ? `<button class="btn yes" data-v="yes">AYE</button><button class="btn no" data-v="no">NAY</button><button class="btn" data-v="abstain">ABSTAIN</button>` : '<span class="dim">OBSERVING</span>'}</div>`;
+      <div class="cc-votes">${G.player() && G.player().alive && !G.player().isAlien && G.S.opts.mode !== 'watch' ? `<button class="btn yes" data-v="yes">AYE</button><button class="btn no" data-v="no">NAY</button><button class="btn" data-v="abstain">ABSTAIN</button>` : '<span class="dim">OBSERVING</span>'}</div>`;
     el.onclick = (e) => {
       const b = e.target.closest('button[data-v]'); if (!b) return;
       MP.Diplo.playerVote(b.dataset.v);
@@ -13276,19 +13410,29 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     setT(els['h-clock'], U.fmtTime(S.clock));
     els['h-clock'].className = S.clock < 120 ? 'red' : S.clock < 300 ? 'amber' : '';
     setH(els['h-clockface'], clockFace(S.clock));
-    if (S.phase === 'spawn') { setT(els['h-peace'], U.fmtTime(S.spawnLeft)); els['h-peace-wrap'].title = 'Choose your spawn'; }
-    else if (S.alienId && !S.alienLanded) { setT(els['h-peace'], 'LANDFALL ' + U.fmtTime(S.alienLeft != null ? S.alienLeft : S.alienGrace)); els['h-peace-wrap'].title = 'The Void Armada lands when this reaches zero'; els['h-peace-ico'].src = MP.Icons.url('orbit', '#7dff5a', 32); }
+    els['h-peace-wrap'].classList.toggle('land-now', !!(p && p.isAlien && !S.alienLanded));
+    if (S.phase === 'spawn' && !(p && p.isAlien)) { setT(els['h-peace'], U.fmtTime(S.spawnLeft)); els['h-peace-wrap'].title = 'Choose your spawn'; }
+    else if (S.alienId && !S.alienLanded) {
+      const cmd = p && p.isAlien;
+      setT(els['h-peace'], (cmd ? 'LAND NOW · ' : 'LANDFALL ') + U.fmtTime(S.alienLeft != null ? S.alienLeft : S.alienGrace));
+      els['h-peace-wrap'].title = cmd ? 'Click to bring the fleet down now (otherwise it lands when this reaches zero)' : 'The Void Armada lands when this reaches zero';
+      els['h-peace-ico'].src = MP.Icons.url('orbit', '#7dff5a', 32);
+    }
     else if (S.defcon === 5 && S.opts.nukes !== false) { setT(els['h-peace'], U.fmtTime(Game.peaceLeft())); els['h-peace-wrap'].title = 'Peace timer — weapons unlock at DEFCON 4'; }
     else if (S.opts.council) { setT(els['h-peace'], S.council.active ? 'VOTE' : U.fmtTime(S.council.next)); els['h-peace-wrap'].title = 'Next Global Council session'; els['h-peace-ico'].src = MP.Icons.url('capital', '#ffd21f', 32); }
     else setT(els['h-peace'], '—');
     // spawn banner
     const pupN = S.puppetId ? S.nations[S.puppetId] : null;
-    if (S.phase === 'spawn' && p && !HUD.mode) {
+    if (p && p.isAlien && !S.alienLanded && !HUD.mode) {
+      const left = S.phase === 'spawn' ? S.alienGrace : Math.max(0, S.alienLeft != null ? S.alienLeft : S.alienGrace);
+      HUD.banner(`<b>CHOOSE YOUR LANDFALL</b> · ${S.alienChosen ? 'site set — click again to move it' : 'click any land'} · the fleet lands in ${U.fmtTime(left)} · <b>LAND NOW</b> at the top comes down at once`);
+    } else if (S.phase === 'spawn' && p && !HUD.mode) {
       if (S.opts.map === 'preset') HUD.banner(p.spawned ? (pupN ? `<b>YOU LEAD ${U.esc(p.name)}</b> · click another country for your PUPPET-STATE · shift-click re-picks yours · ${Math.ceil(S.spawnLeft)}s` : `<b>YOU LEAD ${U.esc(p.name)}</b> · shift-click another country to switch · ${Math.ceil(S.spawnLeft)}s`) : `<b>TAKE COMMAND</b> · click any country to lead it · ${Math.ceil(S.spawnLeft)}s`);
       else if (pupN && p.spawned) HUD.banner(`<b>PLACE YOUR PUPPET-STATE</b> · click land for ${U.esc(pupN.name)}${pupN.spawned ? ' (click again to move it)' : ''} · shift-click moves your nation · ${Math.ceil(S.spawnLeft)}s`);
       else HUD.banner(`<b>CHOOSE YOUR GROUND</b> · click land to place your nation · ${Math.ceil(S.spawnLeft)}s`);
     }
     else if (S.phase === 'play' && !HUD.mode && els['h-banner'].style.display !== 'none' && els['h-banner-t'].textContent.startsWith('CHOOSE')) HUD.banner(null);
+    else if (p && p.isAlien && S.alienLanded && !HUD.mode && els['h-banner'].style.display !== 'none' && els['h-banner-t'].textContent.startsWith('CHOOSE')) HUD.banner(null);
     // land
     const pct = p ? 100 * p.tiles / S.landTotal : 0;
     const bloc = (S.blocSize || 1) > 1 ? S.blocPct || 0 : pct;
@@ -13488,7 +13632,8 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       party: [], partyOn: false, partyMode: 'party', skills: [],
       missions: null, lastDay: '', dayStreak: 0,
       commend: {}, endings: {}, firstBoot: true,
-      rules: { bots: 99, difficulty: 'regular', minutes: 40, winPct: 80, peaceMinutes: 5, startCredits: 5000, nukes: true, weather: true, council: true, teams: 2 },
+      rules: { bots: 99, difficulty: 'regular', minutes: 40, winPct: 80, peaceMinutes: 5, startCredits: 5000, nukes: true, weather: true, council: true, teams: 2, world: 'custom', aliens: 'off', alienGrace: 0 },
+      alienMap: 'preset', alienSide: 'earth', presetCountry: 0,
       eliminatedTotal: 0,
     };
   }
@@ -13814,10 +13959,10 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
           <div class="ops">
             <div class="op clickable" id="m-teams-go" role="button"><img class="ico" src="${MP.Icons.url('shield', '#ece6cf', 40)}"><div class="op-t"><b>TEAMS</b><span>ALLIED BLOCS</span></div>
               <div class="seg" id="m-teams">${[2, 3, 4].map((t) => `<button class="${r.teams === t ? 'on' : ''}" data-tc="${t}">${t}</button>`).join('')}</div></div>
-            <button class="op" id="m-custom"><img class="ico" src="${MP.Icons.url('gear', '#ece6cf', 40)}"><div class="op-t"><b>CUSTOM</b><span>MATCH RULES</span></div></button>
+            <button class="op" id="m-custom"><img class="ico" src="${MP.Icons.url('gear', '#ece6cf', 40)}"><div class="op-t"><b>CUSTOM</b><span>${['MATCH RULES', r.world === 'preset' ? 'REAL COUNTRIES' : '', r.aliens === 'earth' ? 'ALIENS' : r.aliens === 'armada' ? 'AS THE ARMADA' : ''].filter(Boolean).join(' · ')}</span></div></button>
             <button class="op" id="m-watch"><img class="ico" src="${MP.Icons.url('radar', '#ece6cf', 40)}"><div class="op-t"><b>WATCH</b><span>SPECTATE AI</span></div></button>
             <button class="op wide" id="m-preset"><img class="ico" src="${MP.Icons.url('flag', '#ece6cf', 40)}"><div class="op-t"><b>PRE-SET COUNTRIES</b><span>${P.presetCountry ? 'LEADING ' + U.esc(Menu.countryName(P.presetCountry)) : 'REAL COUNTRIES · REAL BORDERS'}</span></div></button>
-            <button class="op wide alien" id="m-alien"><img class="ico" src="${MP.Icons.url('orbit', '#7dff5a', 40)}"><div class="op-t"><b>ALIEN INVASION</b><span>${P.alienMap === 'custom' ? 'CUSTOM NATIONS · 5:00 GRACE' : 'PRE-SET COUNTRIES · 0:30 GRACE'}</span></div></button>
+            <button class="op wide alien" id="m-alien"><img class="ico" src="${MP.Icons.url('orbit', '#7dff5a', 40)}"><div class="op-t"><b>ALIEN INVASION</b><span>${P.alienSide === 'armada' ? 'COMMAND THE ARMADA' : 'DEFEND EARTH'} · ${P.alienMap === 'custom' ? 'GENERATED WORLD · 5:00' : 'PRE-SET COUNTRIES · 0:30'}</span></div></button>
           </div>
         </div>
       </div>
@@ -13931,9 +14076,10 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     const d = await MP.Game.hasSave();
     if (!d) { box.innerHTML = ''; return; }
     const mins = Math.floor((d.t - (d.playStart || 0)) / 60);
-    box.innerHTML = `<div class="resume-bar"><img class="ico" src="${MP.Icons.url('emp', '#ffd21f', 40)}"><div class="op-t"><b>RESUME OPERATION</b><span>${U.esc((d.opts.map === 'preset' ? 'PRE-SET ' : '') + d.opts.mode.toUpperCase())} · ${mins} MIN IN · ${new Date(d.savedAt).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</span></div><button class="btn primary" id="m-resume-go">RESUME</button><button class="btn sm" id="m-resume-x" title="Discard save">✕</button></div>`;
-    document.getElementById('m-resume-go').onclick = async () => { Menu.hide(); const ok = await MP.Game.load(); if (!ok) { Menu.show(); } };
-    document.getElementById('m-resume-x').onclick = () => { MP.Game.clearSave(); box.innerHTML = ''; };
+    box.innerHTML = `<div class="resume-bar"><img class="ico" src="${MP.Icons.url('emp', '#ffd21f', 40)}"><div class="op-t"><b>RESUME OPERATION</b><span>${U.esc(Menu.describeOpts(d.opts))} · ${mins} MIN IN · ${new Date(d.savedAt).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</span></div><button class="btn primary" id="m-resume-go">RESUME</button><button class="btn sm" id="m-resume-x" title="Discard save">✕</button></div>`;
+    // the menu may have been redrawn while the save was read: wire the buttons inside this box, not by id
+    box.querySelector('#m-resume-go').onclick = async () => { Menu.hide(); const ok = await MP.Game.load(); if (!ok) { Menu.show(); } };
+    box.querySelector('#m-resume-x').onclick = () => { MP.Game.clearSave(); box.innerHTML = ''; };
   };
 
   Menu.show = function () {
@@ -13951,6 +14097,11 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
   };
   Menu.hide = function () { root.style.display = 'none'; MP.SFX.stopMenuMusic(); };
 
+  // a short label for a match's options (resume bar)
+  Menu.describeOpts = function (o) {
+    const mode = o.mode === 'alien' ? 'ffa' : o.mode, aliens = o.aliens || o.mode === 'alien';
+    return [(o.map === 'preset' ? 'PRE-SET ' : '') + String(mode || 'ffa').toUpperCase(), aliens ? (o.alienSide === 'armada' ? 'AS THE ARMADA' : 'ALIEN INVASION') : ''].filter(Boolean).join(' · ');
+  };
   Menu.makeOpts = function (mode) {
     const lo = Menu.loadout(), r = P.rules;
     const tc = C.TERRITORY_COLORS.find((t) => t.id === lo.territory) || C.TERRITORY_COLORS[0];
@@ -13970,6 +14121,24 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     const x = c ? c.byIdx.get(i) : null;
     return x ? x.name : '';
   };
+  // a pair of big option cards (WORLD, YOUR SIDE …)
+  const cards = (key, list, cur) => `<div class="choice-row">${list.map((c) => `<button class="choice ${c.cls || ''} ${cur === c.v ? 'on' : ''}" data-${key}="${c.v}"><img class="ico" src="${MP.Icons.url(c.icon, cur === c.v ? (c.col || '#ffd21f') : '#8a8370', 40)}"><div><b>${c.t}</b><span>${c.d}</span></div></button>`).join('')}</div>`;
+  Menu.WORLDS = [
+    { v: 'preset', icon: 'flag', t: 'PRE-SET COUNTRIES', d: 'Real countries on real borders. Lead the one you pick.' },
+    { v: 'custom', icon: 'globe', t: 'GENERATED WORLD', d: 'A fresh map of custom nations. Place your own.' },
+  ];
+  Menu.SIDES = [
+    { v: 'earth', icon: 'shield', t: 'DEFEND EARTH', d: 'Lead a nation against the Void Armada.' },
+    { v: 'armada', icon: 'orbit', cls: 'alien', col: '#7dff5a', t: 'COMMAND THE VOID ARMADA', d: 'Choose the landfall. Hyper-speed building, ×5 economy, orbital strikes. Take their world.' },
+  ];
+  // the country picker for pre-set countries (search + grid)
+  const countryPicker = (list, total, search) => `<h4>YOUR COUNTRY</h4><input class="search" id="op-search" placeholder="SEARCH ${list.length} COUNTRIES" value="${U.esc(search)}"><div class="ctry-list" id="op-list"></div>`;
+  const fillCountries = (body, list, total, search) => {
+    const el = body.querySelector('#op-list'); if (!el) return;
+    const q = search.toLowerCase();
+    el.innerHTML = `<button class="ctry ${!P.presetCountry ? 'on' : ''}" data-ci="0"><span class="cf">⌖</span><b>CHOOSE ON THE MAP</b><i>click a country during the first seconds</i></button>` +
+      list.filter((c) => !q || c.name.toLowerCase().includes(q)).map((c) => `<button class="ctry ${P.presetCountry === c.i ? 'on' : ''}" data-ci="${c.i}">${MP.Flags.img(c.flag || 'f:3a3524|nuke:ffd21f@0.5,0.5,0.3', 'flag sm')}<b>${U.esc(c.name)}</b><i>${(100 * c.tiles / total).toFixed(c.tiles / total > 0.01 ? 1 : 2)}% of the world</i></button>`).join('');
+  };
   Menu.openOperation = function (kind) {
     const alien = kind === 'alien';
     const list = MP.World.playableCountries();
@@ -13978,37 +14147,36 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
     MP.Advisor && MP.Advisor.event('menu.custom', {});
     modal('<div id="op-body"></div>', (box, close) => {
       const body = box.querySelector('#op-body');
-      const fill = () => {
-        const el = body.querySelector('#op-list'); if (!el) return;
-        const q = search.toLowerCase();
-        el.innerHTML = `<button class="ctry ${!P.presetCountry ? 'on' : ''}" data-ci="0"><span class="cf">⌖</span><b>CHOOSE ON THE MAP</b><i>click a country during the first seconds</i></button>` +
-          list.filter((c) => !q || c.name.toLowerCase().includes(q)).map((c) => `<button class="ctry ${P.presetCountry === c.i ? 'on' : ''}" data-ci="${c.i}">${MP.Flags.img(c.flag || 'f:3a3524|nuke:ffd21f@0.5,0.5,0.3', 'flag sm')}<b>${U.esc(c.name)}</b><i>${(100 * c.tiles / total).toFixed(c.tiles / total > 0.01 ? 1 : 2)}% of the world</i></button>`).join('');
-      };
       const render = () => {
         const mapPreset = !alien || P.alienMap !== 'custom';
-        const party = P.partyOn ? P.party.slice(0, P.partyMode === 'puppet' ? 1 : C.PARTY_MAX) : [];
+        const armada = alien && P.alienSide === 'armada';
+        const party = P.partyOn && !armada ? P.party.slice(0, P.partyMode === 'puppet' ? 1 : C.PARTY_MAX) : [];
         body.innerHTML = `<div class="mh"><span class="tag">OPERATION</span><h2>${alien ? 'ALIEN INVASION' : 'PRE-SET COUNTRIES'}</h2>
-          <p class="dim">${alien ? 'The Void Armada chooses its landfall while the world sets up. It builds at hyper speed, earns five times as much and fires orbital strikes from the start. No one is allied except your party, and not every nation is interested in fighting it.' : 'Every nation starts on its real borders. Pick the country you will lead.'}</p></div>
-          ${alien ? `<div class="pmode"><button class="btn sm ${mapPreset ? 'on' : ''}" data-am="preset">PRE-SET COUNTRIES · 0:30 GRACE</button><button class="btn sm ${!mapPreset ? 'on' : ''}" data-am="custom">CUSTOM NATIONS · 5:00 GRACE</button></div>` : ''}
-          ${mapPreset ? `<h4>YOUR COUNTRY</h4><input class="search" id="op-search" placeholder="SEARCH ${list.length} COUNTRIES" value="${U.esc(search)}"><div class="ctry-list" id="op-list"></div>` : '<p class="dim">You place your own nation on the map, as in a normal match.</p>'}
-          <h4>${P.partyMode === 'puppet' ? 'PUPPET-STATE' : 'PARTY'}</h4>
+          <p class="dim">${alien ? 'The Void Armada lands after a countdown — 0:30 on pre-set countries, 5:00 on a generated world. It builds at hyper speed, earns five times as much and fires orbital strikes from the start. It never negotiates, and not every nation is interested in fighting it.' : 'Every nation starts on its real borders. Pick the country you will lead.'}</p></div>
+          ${alien ? `<h4>YOUR SIDE</h4>${cards('side', Menu.SIDES, armada ? 'armada' : 'earth')}<h4>WORLD</h4>${cards('am', Menu.WORLDS.map((w) => Object.assign({}, w, { d: w.d + (w.v === 'preset' ? ' Landfall in 0:30.' : ' Landfall in 5:00.') })), mapPreset ? 'preset' : 'custom')}` : ''}
+          ${armada ? `<p class="dim op-note">You command the fleet. ${mapPreset ? 'The world starts on its real borders.' : 'The nations spawn first.'} Click any land to choose where the mothership comes down — or let the fleet pick — and press <b>LAND NOW</b> at the top to come down before the countdown ends. No party, no alliances: nobody negotiates with the Armada.</p>`
+            : mapPreset ? countryPicker(list, total, search) : '<p class="dim op-note">You place your own nation on the map, as in a normal match.</p>'}
+          ${armada ? '' : `<h4>${P.partyMode === 'puppet' ? 'PUPPET-STATE' : 'PARTY'}</h4>
           ${party.length ? party.map((b, i) => `<div class="kv op-party"><span>${MP.Flags.img(b.flag, 'flag xs')} ${U.esc(b.name)}</span>${mapPreset ? `<select data-pc="${i}"><option value="0">COUNTRY: ${P.partyMode === 'puppet' ? 'CLICK ON THE MAP' : 'RANDOM'}</option>${list.map((c) => `<option value="${c.i}" ${b.country === c.i ? 'selected' : ''}>${U.esc(c.name)}</option>`).join('')}</select>` : ''}<select data-pd="${i}">${C.DOCTRINES.map((d) => `<option value="${d.id}" ${b.doctrine === d.id ? 'selected' : ''}>${d.name}</option>`).join('')}</select></div>`).join('')
-            : '<p class="dim small">No party deployed: nobody is allied at the start. Add bots in the PARTY panel and tick “Deploy party” to bring allies.</p>'}
-          <div class="row-btns"><button class="btn primary" id="op-go">START ${alien ? 'INVASION' : 'OPERATION'}</button></div>`;
-        fill();
+            : '<p class="dim small">No party deployed: nobody is allied at the start. Add bots in the PARTY panel and tick “Deploy party” to bring allies.</p>'}`}
+          <div class="row-btns"><button class="btn primary" id="op-go">${armada ? 'BEGIN THE INVASION' : alien ? 'START INVASION' : 'START OPERATION'}</button></div>`;
+        fillCountries(body, list, total, search);
         const se = body.querySelector('#op-search');
-        if (se) se.addEventListener('input', () => { search = se.value; fill(); });
+        if (se) se.addEventListener('input', () => { search = se.value; fillCountries(body, list, total, search); });
       };
       body.addEventListener('click', (e) => {
         const am = e.target.closest('[data-am]');
-        if (am) { P.alienMap = am.dataset.am; Menu.save(); render(); return; }
+        if (am) { P.alienMap = am.dataset.am; Menu.save(); render(); MP.SFX.play('click'); return; }
+        const sd = e.target.closest('[data-side]');
+        if (sd) { P.alienSide = sd.dataset.side; Menu.save(); render(); MP.SFX.play('click'); return; }
         const ct = e.target.closest('[data-ci]');
-        if (ct) { P.presetCountry = Number(ct.dataset.ci) || 0; Menu.save(); fill(); MP.SFX.play('click'); return; }
+        if (ct) { P.presetCountry = Number(ct.dataset.ci) || 0; Menu.save(); fillCountries(body, list, total, search); MP.SFX.play('click'); return; }
         if (e.target.closest('#op-go')) {
           const mapPreset = !alien || P.alienMap !== 'custom';
-          const o = Menu.makeOpts(alien ? 'alien' : 'ffa');
+          const o = Menu.makeOpts('ffa');
           o.map = mapPreset ? 'preset' : 'custom';
-          if (mapPreset) o.player.country = P.presetCountry || 0;
+          if (alien) { o.aliens = true; o.alienSide = P.alienSide === 'armada' ? 'armada' : 'earth'; }
+          if (mapPreset && o.alienSide !== 'armada') o.player.country = P.presetCountry || 0;
           close();
           Menu.startMatch(o);
         }
@@ -14021,7 +14189,6 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       render();
     });
   };
-
   Menu.startMatch = function (opts) {
     if (!opts) opts = Menu.makeOpts('ffa');
     Menu.lastOpts = Object.assign({}, opts, { seed: (Math.random() * 4294967295) >>> 0 });
@@ -14293,39 +14460,74 @@ HK|Hong Kong|f:de2910|flower:fff@0.5,0.5,0.25
       <div class="comm">${endKeys.map((k) => `<div class="cm ${P.endings[k] ? 'on' : ''}"><b>${P.endings[k] ? E[k].title : '▒▒▒▒▒▒▒▒'}</b><span>${P.endings[k] ? E[k].desc : 'Not yet witnessed.'}</span></div>`).join('')}</div>`);
   };
 
+  Menu.ALIEN_OPTS = [
+    { v: 'off', icon: 'troops', t: 'NO INVASION', d: 'Nations against nations.' },
+    { v: 'earth', icon: 'shield', t: 'DEFEND EARTH', d: 'The Void Armada lands; you lead a nation.' },
+    { v: 'armada', icon: 'orbit', cls: 'alien', col: '#7dff5a', t: 'PLAY AS THE ARMADA', d: 'You choose the landfall and take their world.' },
+  ];
+  // the options a custom match starts with: rules + world + alien invasion
+  Menu.customOpts = function (mode) {
+    const r = P.rules, o = Menu.makeOpts(mode);
+    o.map = r.world === 'preset' ? 'preset' : 'custom';
+    o.aliens = r.aliens === 'earth' || r.aliens === 'armada';
+    o.alienSide = r.aliens === 'armada' ? 'armada' : 'earth';
+    o.alienGrace = r.alienGrace || 0;
+    if (o.map === 'preset' && o.alienSide !== 'armada') o.player.country = P.presetCountry || 0;
+    return o;
+  };
   Menu.openCustom = function () {
     MP.Advisor && MP.Advisor.event('menu.custom', {});
     const r = P.rules;
-    modal(`<div class="mh"><span class="tag">OPERATIONS</span><h2>MATCH RULES</h2></div>
-      <div class="rules">
-        <label>AI NATIONS <b id="cr-bots-v">${r.bots}</b><input type="range" min="1" max="99" value="${r.bots}" id="cr-bots"></label>
-        <label>MATCH LENGTH <b id="cr-min-v">${r.minutes}:00</b><input type="range" min="10" max="90" step="5" value="${r.minutes}" id="cr-min"></label>
-        <label>WIN AT LAND % <b id="cr-win-v">${r.winPct}%</b><input type="range" min="20" max="100" step="5" value="${r.winPct}" id="cr-win"></label>
-        <label>PEACE TIMER <b id="cr-peace-v">${r.peaceMinutes}:00</b><input type="range" min="0" max="15" value="${r.peaceMinutes}" id="cr-peace"></label>
-        <label>STARTING CREDITS <b id="cr-cr-v">${U.fmtK(r.startCredits)}</b><input type="range" min="0" max="100000" step="5000" value="${r.startCredits}" id="cr-cr"></label>
-        <label>DIFFICULTY <select id="cr-diff">${Object.keys(C.DIFFICULTY).map((d) => `<option ${d === r.difficulty ? 'selected' : ''} value="${d}">${d.toUpperCase()}</option>`).join('')}</select></label>
-        <label class="ck"><input type="checkbox" id="cr-nukes" ${r.nukes ? 'checked' : ''}> STRATEGIC WEAPONS (DEFCON)</label>
-        <label class="ck"><input type="checkbox" id="cr-weather" ${r.weather ? 'checked' : ''}> WEATHER FRONTS</label>
-        <label class="ck"><input type="checkbox" id="cr-council" ${r.council ? 'checked' : ''}> GLOBAL COUNCIL</label>
-      </div>
-      <div class="row-btns"><button class="btn primary" id="cr-ffa">START FREE-FOR-ALL</button><button class="btn" id="cr-teams">START TEAMS</button><button class="btn" id="cr-watch">WATCH</button></div>`,
-    (box, close) => {
-      const bind = (id, key, fmt, num) => { const el = box.querySelector('#' + id); el.addEventListener('input', () => { r[key] = num ? Number(el.value) : el.value; const v = box.querySelector('#' + id + '-v'); if (v) v.textContent = fmt(r[key]); Menu.save(); }); };
-      bind('cr-bots', 'bots', (v) => v, true); bind('cr-min', 'minutes', (v) => v + ':00', true); bind('cr-win', 'winPct', (v) => v + '%', true);
-      bind('cr-peace', 'peaceMinutes', (v) => v + ':00', true); bind('cr-cr', 'startCredits', (v) => U.fmtK(v), true); bind('cr-diff', 'difficulty', (v) => v, false);
-      for (const k of ['nukes', 'weather', 'council']) box.querySelector('#cr-' + k).addEventListener('change', (e) => { r[k] = e.target.checked; Menu.save(); });
-      box.querySelector('#cr-ffa').onclick = () => { close(); Menu.startMatch(Menu.makeOpts('ffa')); };
-      box.querySelector('#cr-teams').onclick = () => { close(); Menu.startMatch(Menu.makeOpts('teams')); };
-      box.querySelector('#cr-watch').onclick = () => { close(); Menu.startMatch(Menu.makeOpts('watch')); };
+    const list = MP.World.playableCountries().slice().sort((a, b) => a.name.localeCompare(b.name));
+    const fmtGrace = (v) => (v > 0 ? U.fmtTime(v) : 'AUTO · ' + (r.world === 'preset' ? '0:30' : '5:00'));
+    modal('<div id="cr-body"></div>', (box, close) => {
+      const body = box.querySelector('#cr-body');
+      const render = () => {
+        const preset = r.world === 'preset', aliens = r.aliens !== 'off' && r.aliens != null, armada = r.aliens === 'armada';
+        body.innerHTML = `<div class="mh"><span class="tag">OPERATIONS</span><h2>MATCH RULES</h2></div>
+          <h4>WORLD</h4>${cards('world', Menu.WORLDS, preset ? 'preset' : 'custom')}
+          ${preset && !armada ? `<label class="cr-ctry">YOUR COUNTRY <select id="cr-ctry"><option value="0">CHOOSE ON THE MAP (first seconds of the match)</option>${list.map((c) => `<option value="${c.i}" ${P.presetCountry === c.i ? 'selected' : ''}>${U.esc(c.name)}</option>`).join('')}</select></label>` : ''}
+          <h4>ALIEN INVASION</h4>${cards('aliens', Menu.ALIEN_OPTS, aliens ? r.aliens : 'off')}
+          <div class="rules">
+            ${aliens ? `<label>LANDFALL <b id="cr-grace-v">${fmtGrace(r.alienGrace)}</b><input type="range" min="0" max="600" step="30" value="${r.alienGrace || 0}" id="cr-grace"></label>` : ''}
+            ${preset ? `<label>AI NATIONS <b>EVERY REAL COUNTRY · ${list.length}</b><input type="range" disabled value="100"></label>` : `<label>AI NATIONS <b id="cr-bots-v">${r.bots}</b><input type="range" min="1" max="99" value="${r.bots}" id="cr-bots"></label>`}
+            <label>MATCH LENGTH <b id="cr-min-v">${r.minutes}:00</b><input type="range" min="10" max="90" step="5" value="${r.minutes}" id="cr-min"></label>
+            <label>WIN AT LAND % <b id="cr-win-v">${r.winPct}%</b><input type="range" min="20" max="100" step="5" value="${r.winPct}" id="cr-win"></label>
+            <label>PEACE TIMER <b id="cr-peace-v">${r.peaceMinutes}:00</b><input type="range" min="0" max="15" value="${r.peaceMinutes}" id="cr-peace"></label>
+            <label>STARTING CREDITS <b id="cr-cr-v">${U.fmtK(r.startCredits)}</b><input type="range" min="0" max="100000" step="5000" value="${r.startCredits}" id="cr-cr"></label>
+            <label>DIFFICULTY <select id="cr-diff">${Object.keys(C.DIFFICULTY).map((d) => `<option ${d === r.difficulty ? 'selected' : ''} value="${d}">${d.toUpperCase()}</option>`).join('')}</select></label>
+            <label class="ck"><input type="checkbox" id="cr-nukes" ${r.nukes ? 'checked' : ''}> STRATEGIC WEAPONS (DEFCON)</label>
+            <label class="ck"><input type="checkbox" id="cr-weather" ${r.weather ? 'checked' : ''}> WEATHER FRONTS</label>
+            <label class="ck"><input type="checkbox" id="cr-council" ${r.council ? 'checked' : ''}> GLOBAL COUNCIL</label>
+          </div>
+          ${armada ? '<p class="dim small op-note">As the Armada: click land to choose your landfall, LAND NOW at the top brings the fleet down early. No party and no diplomacy. In TEAMS, every bloc of nations is against you.</p>' : ''}
+          <div class="row-btns"><button class="btn primary" id="cr-ffa">START FREE-FOR-ALL</button><button class="btn" id="cr-teams">START TEAMS · ${r.teams}</button><button class="btn" id="cr-watch">WATCH</button></div>`;
+        const bind = (id, key, fmt, num) => { const el = body.querySelector('#' + id); if (!el) return; el.addEventListener('input', () => { r[key] = num ? Number(el.value) : el.value; const v = body.querySelector('#' + id + '-v'); if (v) v.textContent = fmt(r[key]); Menu.save(); }); };
+        bind('cr-bots', 'bots', (v) => v, true); bind('cr-min', 'minutes', (v) => v + ':00', true); bind('cr-win', 'winPct', (v) => v + '%', true);
+        bind('cr-peace', 'peaceMinutes', (v) => v + ':00', true); bind('cr-cr', 'startCredits', (v) => U.fmtK(v), true); bind('cr-diff', 'difficulty', (v) => v, false);
+        bind('cr-grace', 'alienGrace', fmtGrace, true);
+        for (const k of ['nukes', 'weather', 'council']) body.querySelector('#cr-' + k).addEventListener('change', (e) => { r[k] = e.target.checked; Menu.save(); });
+        const ct = body.querySelector('#cr-ctry'); if (ct) ct.addEventListener('change', () => { P.presetCountry = Number(ct.value) || 0; Menu.save(); });
+        const go = (mode) => { close(); Menu.startMatch(Menu.customOpts(mode)); };
+        body.querySelector('#cr-ffa').onclick = () => go('ffa');
+        body.querySelector('#cr-teams').onclick = () => go('teams');
+        body.querySelector('#cr-watch').onclick = () => go('watch');
+      };
+      body.addEventListener('click', (e) => {
+        const w = e.target.closest('[data-world]');
+        if (w) { r.world = w.dataset.world === 'preset' ? 'preset' : 'custom'; Menu.save(); render(); MP.SFX.play('click'); return; }
+        const a = e.target.closest('[data-aliens]');
+        if (a) { r.aliens = a.dataset.aliens; Menu.save(); render(); MP.SFX.play('click'); }
+      });
+      render();
     });
   };
-
   Menu.openHowTo = function () {
     MP.Advisor && MP.Advisor.event('menu.how_to_play', {});
     const def = (t) => C.DEFENSE[t];
     modal(`<div class="mh"><span class="tag">BRIEFING</span><h2>HOW TO PLAY</h2></div><div class="howto">
       <h4>SPAWN & EXPAND</h4><p>Click open land to choose where your nation begins (${C.SPAWN_SECONDS}s). Then click unclaimed land to expand; the attack presets (10–75%) set how many troops go. Click a neighbour's land to attack it — where you click is where your forces concentrate. <b>Middle-click</b> (or Alt+click) any nation for orders (Info · Attack · Boat · Ally · Truce · Target · Embargo · Gift · Ask · Cede · Focus). Right-click cancels.</p>
-      <h4>PRE-SET COUNTRIES & ALIEN INVASION</h4><p>Lead a real country on real borders: pick it in the setup or click it on the map during the first seconds. In ALIEN INVASION the Void Armada chooses its landfall while the world sets up and lands after the grace period (0:30 on pre-set countries, 5:00 with custom nations). It builds at hyper speed, earns five times as much and fires orbital strikes from the start. No one is allied except your party — and not every nation cares to fight it.</p>
+      <h4>PRE-SET COUNTRIES & ALIEN INVASION</h4><p>Lead a real country on real borders: pick it in the setup or click it on the map during the first seconds. In ALIEN INVASION the Void Armada lands after a countdown (0:30 on pre-set countries, 5:00 on a generated world). It builds at hyper speed, earns five times as much and fires orbital strikes from the start. No one is allied except your party — and not every nation cares to fight it. Pick <b>your side</b> and <b>the world</b> in the setup: defend Earth, or <b>command the Armada</b> yourself — click any land to choose where the mothership comes down (a green ring previews the landing zone) and press <b>LAND NOW</b> at the top to land before the countdown ends. The Armada never negotiates: no alliances, truces, gifts or Council votes. <b>CUSTOM</b> match rules combine everything: either world, any mode (free-for-all, teams, watch), with or without the invasion, on either side, and your own landfall countdown. TEAMS on pre-set countries are regional blocs of about equal land, west to east; your bloc is always team 1.</p>
       <h4>LAND</h4><p>Old land is <b>dug in</b> — it costs ×${C.DUG_IN_MULT} the troops. Land with <b>wide diagonal bands</b> was taken recently and is fresh — soft (hover it: the readout says SOFT or DUG IN). Plain, solid land is dug in. Trench Warfare land never shows bands — it digs in at once. Fallout softens any line. Highlands and mountains cost more and slow the advance. Attacks far from your cities and logistics hubs suffer <b>supply</b> penalties; pockets cut off from your capital starve, and fully encircled pockets are annexed.</p>
       <h4>BUILDINGS (1–8)</h4><p><b>City</b> +25k troop cap per level · <b>Port</b> trade ships & warships · <b>Factory</b> sends convoys to cities, ports and factories within ${C.FACTORY_RANGE} tiles (each level doubles convoys and gold) · <b>Logistics Hub</b> links everything within ${C.HUB_RANGE} tiles with white roads, convoys 25% faster and reach 2 stops · <b>Enrichment</b> must sit on a free ☢ deposit — without one uranium caps at ${C.URANIUM_CAP_NO_DEPOSIT} · <b>Fort</b> attackers pay ×5 troops and move ×3 slower within ${C.FORT_RADIUS} tiles (range doubles per level; Fortress keeps 50 tiles but each level adds ×5 / ×3 up to ×15; Trench reaches 100 tiles and up to ×7) · <b>Warship</b> picks its own targets, captures enemy trade ships; click it then click the sea to set a patrol · <b>Silo</b> launches missiles. Place a building on one of yours of the same type to upgrade it — same price as a new one.</p>
       <h4>DEFCON & THE CLOCK</h4><p>The Doomsday Clock starts at 12:00 to midnight. It drifts forward, jumps with every fallen nation, betrayal and strike, and is pulled back by interceptions, lasers and Council treaties. At 0:00 the Nuclear Winter ends the match with no winner. DEFCON 4 arrives when the peace timer expires; DEFCON 3 when anyone holds 10% or the first bomb falls; DEFCON 2 at 25% or 5:00 on the clock; DEFCON 1 at 2:00.</p>

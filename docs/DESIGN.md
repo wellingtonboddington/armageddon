@@ -80,6 +80,13 @@ MIDNIGHT PROTOCOL is an original game. Its genre (real-time territory grand stra
 | Progression | XP and scrap ×2; a win adds one level and keeps in-level XP — designer |
 | Win | 80 % of the world's land (solo), last nation/team standing, every survivor in your alliance chain, or the largest alliance chain when time runs out. After a total nuclear winter: the last lunar capital, every remaining capital in your alliance, or the alliance holding the most Moon sectors when time runs out |
 
+## Match options
+
+`Game.newMatch(opts)` takes any combination of: `mode` (`ffa` / `teams` / `watch`), `map` (`custom` = generated world, `preset` = real countries, with `player.country`), `aliens` (bool), `alienSide` (`earth` / `armada`) and `alienGrace` (seconds; 0 = auto: 30 on real countries, 300 on a generated world). `Game.normalizeOpts` upgrades old saves (`mode: 'alien'` → `ffa` + `aliens`), drops the party and the country for the Armada's commander, and forces the Earth side in Watch.
+
+- **Commanding the Armada:** the player nation is the alien nation (`isPlayer` and `isAlien`, `S.alienId` = player). It has no AI, no team, no party and no country; it stays alive but unspawned in orbit until landfall (rules that could end the match while it waits are skipped). `Game.chooseLandfall(t)` sets the site (land, with at least 25 of 121 samples within 30 tiles being land); `Game.landNow()` lands at once (or as soon as the spawn phase ends). Diplomacy is closed both ways (radial menu, requests, AI offers, Council votes). Endings add a note from the Armada's side.
+- **Teams on real countries:** `Game.presetTeams` sorts countries by centroid x and cuts them into `k` bands of about equal land; the player's band is team 1. When the player takes a country on the map, `Game.swapTeams` relabels so the new band becomes team 1, and `Game.paintTeams` tints AI nations by team.
+
 ## Endings
 
 Victory checks run every 0.5 s (`Game.tickRules`; `Game.tickLunar` once Earth is frozen). A **bloc** is a connected chain of alliances and teams (`Game.blocs`): your allies, their allies, and so on. Every living nation is in exactly one bloc, including a nation that lost Earth and lives on from its lunar capital (alive, 0 tiles).

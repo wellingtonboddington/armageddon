@@ -105,6 +105,11 @@
       c.fillRect(0.4, 0.4, 0.2, 0.2); c.fillRect(0.06, 0.44, 0.3, 0.12); c.fillRect(0.64, 0.44, 0.3, 0.12);
       c.lineWidth = 0.05; c.beginPath(); c.moveTo(0.5, 0.4); c.lineTo(0.5, 0.2); c.stroke(); c.beginPath(); c.arc(0.5, 0.18, 0.05, 0, 7); c.fill();
     },
+    globe(c) { // a world with meridians and parallels
+      c.lineWidth = 0.07; c.beginPath(); c.arc(0.5, 0.5, 0.4, 0, 7); c.stroke();
+      c.beginPath(); c.ellipse(0.5, 0.5, 0.17, 0.4, 0, 0, 7); c.stroke();
+      c.beginPath(); c.moveTo(0.1, 0.5); c.lineTo(0.9, 0.5); c.moveTo(0.18, 0.3); c.lineTo(0.82, 0.3); c.moveTo(0.18, 0.7); c.lineTo(0.82, 0.7); c.stroke();
+    },
     moon(c) { c.beginPath(); c.arc(0.5, 0.5, 0.4, 0, 7); c.fill(); c.fillStyle = '#000'; for (const [x, y, r] of [[0.38, 0.4, 0.08], [0.62, 0.58, 0.06], [0.48, 0.66, 0.05]]) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); } c.fillStyle = '#fff'; },
     mg(c) { // machine gun on a tripod
       c.fillRect(0.12, 0.38, 0.58, 0.12); c.fillRect(0.66, 0.41, 0.26, 0.06); c.fillRect(0.3, 0.3, 0.16, 0.1);

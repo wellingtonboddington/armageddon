@@ -222,7 +222,7 @@
   D.pending = [];
   D.requestAlliance = function (p, b) {
     const S = G.S;
-    if (b.isAlien) { MP.Game.toast('The Void Armada does not negotiate', 'bad'); MP.SFX.play('decline'); return; }
+    if (b.isAlien || p.isAlien) { MP.Game.toast('The Void Armada does not negotiate', 'bad'); MP.SFX.play('decline'); return; }
     if (S.opts.party && S.opts.party.length) { MP.Game.notify('diplo.party_no_alliance', {}); MP.Game.toast('Your party forfeits alliances', 'bad'); return; }
     if (S.opts.mode === 'teams') { MP.Game.toast('Teams are fixed in this mode', 'bad'); return; }
     if (D.allianceCount(p) >= C.ALLIANCE_MAX) { MP.Game.notify('diplo.alliance_cap', {}); MP.Game.toast('Alliance limit reached (' + C.ALLIANCE_MAX + ')', 'bad'); return; }
@@ -233,7 +233,7 @@
   };
   D.requestTruce = function (p, b) {
     const S = G.S;
-    if (b.isAlien) { MP.Game.toast('The Void Armada does not negotiate', 'bad'); MP.SFX.play('decline'); return; }
+    if (b.isAlien || p.isAlien) { MP.Game.toast('The Void Armada does not negotiate', 'bad'); MP.SFX.play('decline'); return; }
     if (D.pending.some((x) => x.to === b.id && x.kind === 'truce')) return;
     D.pending.push({ kind: 'truce', from: p.id, to: b.id, at: S.t + 1 + S.rng() * 3 });
     MP.Game.toast(`Truce proposed to ${b.name}`, 'info');
@@ -274,7 +274,7 @@
   // bot → player offer
   D.offerToPlayer = function (b, kind) {
     const S = G.S, p = G.player();
-    if (!p || !p.alive) return;
+    if (!p || !p.alive || p.isAlien || b.isAlien) return; // nobody talks to the Void Armada
     if (S.offers.some((o) => o.from === b.id && o.kind === kind)) return;
     if (kind === 'ally' && (D.allianceCount(p) >= C.ALLIANCE_MAX || (S.opts.party && S.opts.party.length) || S.opts.mode === 'teams')) return;
     S.offers.push({ kind, from: b.id, until: S.t + C.OFFER_SECONDS, total: C.OFFER_SECONDS });

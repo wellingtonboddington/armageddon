@@ -24,7 +24,8 @@
       party: [], partyOn: false, partyMode: 'party', skills: [],
       missions: null, lastDay: '', dayStreak: 0,
       commend: {}, endings: {}, firstBoot: true,
-      rules: { bots: 99, difficulty: 'regular', minutes: 40, winPct: 80, peaceMinutes: 5, startCredits: 5000, nukes: true, weather: true, council: true, teams: 2 },
+      rules: { bots: 99, difficulty: 'regular', minutes: 40, winPct: 80, peaceMinutes: 5, startCredits: 5000, nukes: true, weather: true, council: true, teams: 2, world: 'custom', aliens: 'off', alienGrace: 0 },
+      alienMap: 'preset', alienSide: 'earth', presetCountry: 0,
       eliminatedTotal: 0,
     };
   }
@@ -350,10 +351,10 @@
           <div class="ops">
             <div class="op clickable" id="m-teams-go" role="button"><img class="ico" src="${MP.Icons.url('shield', '#ece6cf', 40)}"><div class="op-t"><b>TEAMS</b><span>ALLIED BLOCS</span></div>
               <div class="seg" id="m-teams">${[2, 3, 4].map((t) => `<button class="${r.teams === t ? 'on' : ''}" data-tc="${t}">${t}</button>`).join('')}</div></div>
-            <button class="op" id="m-custom"><img class="ico" src="${MP.Icons.url('gear', '#ece6cf', 40)}"><div class="op-t"><b>CUSTOM</b><span>MATCH RULES</span></div></button>
+            <button class="op" id="m-custom"><img class="ico" src="${MP.Icons.url('gear', '#ece6cf', 40)}"><div class="op-t"><b>CUSTOM</b><span>${['MATCH RULES', r.world === 'preset' ? 'REAL COUNTRIES' : '', r.aliens === 'earth' ? 'ALIENS' : r.aliens === 'armada' ? 'AS THE ARMADA' : ''].filter(Boolean).join(' · ')}</span></div></button>
             <button class="op" id="m-watch"><img class="ico" src="${MP.Icons.url('radar', '#ece6cf', 40)}"><div class="op-t"><b>WATCH</b><span>SPECTATE AI</span></div></button>
             <button class="op wide" id="m-preset"><img class="ico" src="${MP.Icons.url('flag', '#ece6cf', 40)}"><div class="op-t"><b>PRE-SET COUNTRIES</b><span>${P.presetCountry ? 'LEADING ' + U.esc(Menu.countryName(P.presetCountry)) : 'REAL COUNTRIES · REAL BORDERS'}</span></div></button>
-            <button class="op wide alien" id="m-alien"><img class="ico" src="${MP.Icons.url('orbit', '#7dff5a', 40)}"><div class="op-t"><b>ALIEN INVASION</b><span>${P.alienMap === 'custom' ? 'CUSTOM NATIONS · 5:00 GRACE' : 'PRE-SET COUNTRIES · 0:30 GRACE'}</span></div></button>
+            <button class="op wide alien" id="m-alien"><img class="ico" src="${MP.Icons.url('orbit', '#7dff5a', 40)}"><div class="op-t"><b>ALIEN INVASION</b><span>${P.alienSide === 'armada' ? 'COMMAND THE ARMADA' : 'DEFEND EARTH'} · ${P.alienMap === 'custom' ? 'GENERATED WORLD · 5:00' : 'PRE-SET COUNTRIES · 0:30'}</span></div></button>
           </div>
         </div>
       </div>
@@ -467,9 +468,10 @@
     const d = await MP.Game.hasSave();
     if (!d) { box.innerHTML = ''; return; }
     const mins = Math.floor((d.t - (d.playStart || 0)) / 60);
-    box.innerHTML = `<div class="resume-bar"><img class="ico" src="${MP.Icons.url('emp', '#ffd21f', 40)}"><div class="op-t"><b>RESUME OPERATION</b><span>${U.esc((d.opts.map === 'preset' ? 'PRE-SET ' : '') + d.opts.mode.toUpperCase())} · ${mins} MIN IN · ${new Date(d.savedAt).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</span></div><button class="btn primary" id="m-resume-go">RESUME</button><button class="btn sm" id="m-resume-x" title="Discard save">✕</button></div>`;
-    document.getElementById('m-resume-go').onclick = async () => { Menu.hide(); const ok = await MP.Game.load(); if (!ok) { Menu.show(); } };
-    document.getElementById('m-resume-x').onclick = () => { MP.Game.clearSave(); box.innerHTML = ''; };
+    box.innerHTML = `<div class="resume-bar"><img class="ico" src="${MP.Icons.url('emp', '#ffd21f', 40)}"><div class="op-t"><b>RESUME OPERATION</b><span>${U.esc(Menu.describeOpts(d.opts))} · ${mins} MIN IN · ${new Date(d.savedAt).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</span></div><button class="btn primary" id="m-resume-go">RESUME</button><button class="btn sm" id="m-resume-x" title="Discard save">✕</button></div>`;
+    // the menu may have been redrawn while the save was read: wire the buttons inside this box, not by id
+    box.querySelector('#m-resume-go').onclick = async () => { Menu.hide(); const ok = await MP.Game.load(); if (!ok) { Menu.show(); } };
+    box.querySelector('#m-resume-x').onclick = () => { MP.Game.clearSave(); box.innerHTML = ''; };
   };
 
   Menu.show = function () {
@@ -487,6 +489,11 @@
   };
   Menu.hide = function () { root.style.display = 'none'; MP.SFX.stopMenuMusic(); };
 
+  // a short label for a match's options (resume bar)
+  Menu.describeOpts = function (o) {
+    const mode = o.mode === 'alien' ? 'ffa' : o.mode, aliens = o.aliens || o.mode === 'alien';
+    return [(o.map === 'preset' ? 'PRE-SET ' : '') + String(mode || 'ffa').toUpperCase(), aliens ? (o.alienSide === 'armada' ? 'AS THE ARMADA' : 'ALIEN INVASION') : ''].filter(Boolean).join(' · ');
+  };
   Menu.makeOpts = function (mode) {
     const lo = Menu.loadout(), r = P.rules;
     const tc = C.TERRITORY_COLORS.find((t) => t.id === lo.territory) || C.TERRITORY_COLORS[0];
@@ -506,6 +513,24 @@
     const x = c ? c.byIdx.get(i) : null;
     return x ? x.name : '';
   };
+  // a pair of big option cards (WORLD, YOUR SIDE …)
+  const cards = (key, list, cur) => `<div class="choice-row">${list.map((c) => `<button class="choice ${c.cls || ''} ${cur === c.v ? 'on' : ''}" data-${key}="${c.v}"><img class="ico" src="${MP.Icons.url(c.icon, cur === c.v ? (c.col || '#ffd21f') : '#8a8370', 40)}"><div><b>${c.t}</b><span>${c.d}</span></div></button>`).join('')}</div>`;
+  Menu.WORLDS = [
+    { v: 'preset', icon: 'flag', t: 'PRE-SET COUNTRIES', d: 'Real countries on real borders. Lead the one you pick.' },
+    { v: 'custom', icon: 'globe', t: 'GENERATED WORLD', d: 'A fresh map of custom nations. Place your own.' },
+  ];
+  Menu.SIDES = [
+    { v: 'earth', icon: 'shield', t: 'DEFEND EARTH', d: 'Lead a nation against the Void Armada.' },
+    { v: 'armada', icon: 'orbit', cls: 'alien', col: '#7dff5a', t: 'COMMAND THE VOID ARMADA', d: 'Choose the landfall. Hyper-speed building, ×5 economy, orbital strikes. Take their world.' },
+  ];
+  // the country picker for pre-set countries (search + grid)
+  const countryPicker = (list, total, search) => `<h4>YOUR COUNTRY</h4><input class="search" id="op-search" placeholder="SEARCH ${list.length} COUNTRIES" value="${U.esc(search)}"><div class="ctry-list" id="op-list"></div>`;
+  const fillCountries = (body, list, total, search) => {
+    const el = body.querySelector('#op-list'); if (!el) return;
+    const q = search.toLowerCase();
+    el.innerHTML = `<button class="ctry ${!P.presetCountry ? 'on' : ''}" data-ci="0"><span class="cf">⌖</span><b>CHOOSE ON THE MAP</b><i>click a country during the first seconds</i></button>` +
+      list.filter((c) => !q || c.name.toLowerCase().includes(q)).map((c) => `<button class="ctry ${P.presetCountry === c.i ? 'on' : ''}" data-ci="${c.i}">${MP.Flags.img(c.flag || 'f:3a3524|nuke:ffd21f@0.5,0.5,0.3', 'flag sm')}<b>${U.esc(c.name)}</b><i>${(100 * c.tiles / total).toFixed(c.tiles / total > 0.01 ? 1 : 2)}% of the world</i></button>`).join('');
+  };
   Menu.openOperation = function (kind) {
     const alien = kind === 'alien';
     const list = MP.World.playableCountries();
@@ -514,37 +539,36 @@
     MP.Advisor && MP.Advisor.event('menu.custom', {});
     modal('<div id="op-body"></div>', (box, close) => {
       const body = box.querySelector('#op-body');
-      const fill = () => {
-        const el = body.querySelector('#op-list'); if (!el) return;
-        const q = search.toLowerCase();
-        el.innerHTML = `<button class="ctry ${!P.presetCountry ? 'on' : ''}" data-ci="0"><span class="cf">⌖</span><b>CHOOSE ON THE MAP</b><i>click a country during the first seconds</i></button>` +
-          list.filter((c) => !q || c.name.toLowerCase().includes(q)).map((c) => `<button class="ctry ${P.presetCountry === c.i ? 'on' : ''}" data-ci="${c.i}">${MP.Flags.img(c.flag || 'f:3a3524|nuke:ffd21f@0.5,0.5,0.3', 'flag sm')}<b>${U.esc(c.name)}</b><i>${(100 * c.tiles / total).toFixed(c.tiles / total > 0.01 ? 1 : 2)}% of the world</i></button>`).join('');
-      };
       const render = () => {
         const mapPreset = !alien || P.alienMap !== 'custom';
-        const party = P.partyOn ? P.party.slice(0, P.partyMode === 'puppet' ? 1 : C.PARTY_MAX) : [];
+        const armada = alien && P.alienSide === 'armada';
+        const party = P.partyOn && !armada ? P.party.slice(0, P.partyMode === 'puppet' ? 1 : C.PARTY_MAX) : [];
         body.innerHTML = `<div class="mh"><span class="tag">OPERATION</span><h2>${alien ? 'ALIEN INVASION' : 'PRE-SET COUNTRIES'}</h2>
-          <p class="dim">${alien ? 'The Void Armada chooses its landfall while the world sets up. It builds at hyper speed, earns five times as much and fires orbital strikes from the start. No one is allied except your party, and not every nation is interested in fighting it.' : 'Every nation starts on its real borders. Pick the country you will lead.'}</p></div>
-          ${alien ? `<div class="pmode"><button class="btn sm ${mapPreset ? 'on' : ''}" data-am="preset">PRE-SET COUNTRIES · 0:30 GRACE</button><button class="btn sm ${!mapPreset ? 'on' : ''}" data-am="custom">CUSTOM NATIONS · 5:00 GRACE</button></div>` : ''}
-          ${mapPreset ? `<h4>YOUR COUNTRY</h4><input class="search" id="op-search" placeholder="SEARCH ${list.length} COUNTRIES" value="${U.esc(search)}"><div class="ctry-list" id="op-list"></div>` : '<p class="dim">You place your own nation on the map, as in a normal match.</p>'}
-          <h4>${P.partyMode === 'puppet' ? 'PUPPET-STATE' : 'PARTY'}</h4>
+          <p class="dim">${alien ? 'The Void Armada lands after a countdown — 0:30 on pre-set countries, 5:00 on a generated world. It builds at hyper speed, earns five times as much and fires orbital strikes from the start. It never negotiates, and not every nation is interested in fighting it.' : 'Every nation starts on its real borders. Pick the country you will lead.'}</p></div>
+          ${alien ? `<h4>YOUR SIDE</h4>${cards('side', Menu.SIDES, armada ? 'armada' : 'earth')}<h4>WORLD</h4>${cards('am', Menu.WORLDS.map((w) => Object.assign({}, w, { d: w.d + (w.v === 'preset' ? ' Landfall in 0:30.' : ' Landfall in 5:00.') })), mapPreset ? 'preset' : 'custom')}` : ''}
+          ${armada ? `<p class="dim op-note">You command the fleet. ${mapPreset ? 'The world starts on its real borders.' : 'The nations spawn first.'} Click any land to choose where the mothership comes down — or let the fleet pick — and press <b>LAND NOW</b> at the top to come down before the countdown ends. No party, no alliances: nobody negotiates with the Armada.</p>`
+            : mapPreset ? countryPicker(list, total, search) : '<p class="dim op-note">You place your own nation on the map, as in a normal match.</p>'}
+          ${armada ? '' : `<h4>${P.partyMode === 'puppet' ? 'PUPPET-STATE' : 'PARTY'}</h4>
           ${party.length ? party.map((b, i) => `<div class="kv op-party"><span>${MP.Flags.img(b.flag, 'flag xs')} ${U.esc(b.name)}</span>${mapPreset ? `<select data-pc="${i}"><option value="0">COUNTRY: ${P.partyMode === 'puppet' ? 'CLICK ON THE MAP' : 'RANDOM'}</option>${list.map((c) => `<option value="${c.i}" ${b.country === c.i ? 'selected' : ''}>${U.esc(c.name)}</option>`).join('')}</select>` : ''}<select data-pd="${i}">${C.DOCTRINES.map((d) => `<option value="${d.id}" ${b.doctrine === d.id ? 'selected' : ''}>${d.name}</option>`).join('')}</select></div>`).join('')
-            : '<p class="dim small">No party deployed: nobody is allied at the start. Add bots in the PARTY panel and tick “Deploy party” to bring allies.</p>'}
-          <div class="row-btns"><button class="btn primary" id="op-go">START ${alien ? 'INVASION' : 'OPERATION'}</button></div>`;
-        fill();
+            : '<p class="dim small">No party deployed: nobody is allied at the start. Add bots in the PARTY panel and tick “Deploy party” to bring allies.</p>'}`}
+          <div class="row-btns"><button class="btn primary" id="op-go">${armada ? 'BEGIN THE INVASION' : alien ? 'START INVASION' : 'START OPERATION'}</button></div>`;
+        fillCountries(body, list, total, search);
         const se = body.querySelector('#op-search');
-        if (se) se.addEventListener('input', () => { search = se.value; fill(); });
+        if (se) se.addEventListener('input', () => { search = se.value; fillCountries(body, list, total, search); });
       };
       body.addEventListener('click', (e) => {
         const am = e.target.closest('[data-am]');
-        if (am) { P.alienMap = am.dataset.am; Menu.save(); render(); return; }
+        if (am) { P.alienMap = am.dataset.am; Menu.save(); render(); MP.SFX.play('click'); return; }
+        const sd = e.target.closest('[data-side]');
+        if (sd) { P.alienSide = sd.dataset.side; Menu.save(); render(); MP.SFX.play('click'); return; }
         const ct = e.target.closest('[data-ci]');
-        if (ct) { P.presetCountry = Number(ct.dataset.ci) || 0; Menu.save(); fill(); MP.SFX.play('click'); return; }
+        if (ct) { P.presetCountry = Number(ct.dataset.ci) || 0; Menu.save(); fillCountries(body, list, total, search); MP.SFX.play('click'); return; }
         if (e.target.closest('#op-go')) {
           const mapPreset = !alien || P.alienMap !== 'custom';
-          const o = Menu.makeOpts(alien ? 'alien' : 'ffa');
+          const o = Menu.makeOpts('ffa');
           o.map = mapPreset ? 'preset' : 'custom';
-          if (mapPreset) o.player.country = P.presetCountry || 0;
+          if (alien) { o.aliens = true; o.alienSide = P.alienSide === 'armada' ? 'armada' : 'earth'; }
+          if (mapPreset && o.alienSide !== 'armada') o.player.country = P.presetCountry || 0;
           close();
           Menu.startMatch(o);
         }
@@ -557,7 +581,6 @@
       render();
     });
   };
-
   Menu.startMatch = function (opts) {
     if (!opts) opts = Menu.makeOpts('ffa');
     Menu.lastOpts = Object.assign({}, opts, { seed: (Math.random() * 4294967295) >>> 0 });
@@ -829,39 +852,74 @@
       <div class="comm">${endKeys.map((k) => `<div class="cm ${P.endings[k] ? 'on' : ''}"><b>${P.endings[k] ? E[k].title : '▒▒▒▒▒▒▒▒'}</b><span>${P.endings[k] ? E[k].desc : 'Not yet witnessed.'}</span></div>`).join('')}</div>`);
   };
 
+  Menu.ALIEN_OPTS = [
+    { v: 'off', icon: 'troops', t: 'NO INVASION', d: 'Nations against nations.' },
+    { v: 'earth', icon: 'shield', t: 'DEFEND EARTH', d: 'The Void Armada lands; you lead a nation.' },
+    { v: 'armada', icon: 'orbit', cls: 'alien', col: '#7dff5a', t: 'PLAY AS THE ARMADA', d: 'You choose the landfall and take their world.' },
+  ];
+  // the options a custom match starts with: rules + world + alien invasion
+  Menu.customOpts = function (mode) {
+    const r = P.rules, o = Menu.makeOpts(mode);
+    o.map = r.world === 'preset' ? 'preset' : 'custom';
+    o.aliens = r.aliens === 'earth' || r.aliens === 'armada';
+    o.alienSide = r.aliens === 'armada' ? 'armada' : 'earth';
+    o.alienGrace = r.alienGrace || 0;
+    if (o.map === 'preset' && o.alienSide !== 'armada') o.player.country = P.presetCountry || 0;
+    return o;
+  };
   Menu.openCustom = function () {
     MP.Advisor && MP.Advisor.event('menu.custom', {});
     const r = P.rules;
-    modal(`<div class="mh"><span class="tag">OPERATIONS</span><h2>MATCH RULES</h2></div>
-      <div class="rules">
-        <label>AI NATIONS <b id="cr-bots-v">${r.bots}</b><input type="range" min="1" max="99" value="${r.bots}" id="cr-bots"></label>
-        <label>MATCH LENGTH <b id="cr-min-v">${r.minutes}:00</b><input type="range" min="10" max="90" step="5" value="${r.minutes}" id="cr-min"></label>
-        <label>WIN AT LAND % <b id="cr-win-v">${r.winPct}%</b><input type="range" min="20" max="100" step="5" value="${r.winPct}" id="cr-win"></label>
-        <label>PEACE TIMER <b id="cr-peace-v">${r.peaceMinutes}:00</b><input type="range" min="0" max="15" value="${r.peaceMinutes}" id="cr-peace"></label>
-        <label>STARTING CREDITS <b id="cr-cr-v">${U.fmtK(r.startCredits)}</b><input type="range" min="0" max="100000" step="5000" value="${r.startCredits}" id="cr-cr"></label>
-        <label>DIFFICULTY <select id="cr-diff">${Object.keys(C.DIFFICULTY).map((d) => `<option ${d === r.difficulty ? 'selected' : ''} value="${d}">${d.toUpperCase()}</option>`).join('')}</select></label>
-        <label class="ck"><input type="checkbox" id="cr-nukes" ${r.nukes ? 'checked' : ''}> STRATEGIC WEAPONS (DEFCON)</label>
-        <label class="ck"><input type="checkbox" id="cr-weather" ${r.weather ? 'checked' : ''}> WEATHER FRONTS</label>
-        <label class="ck"><input type="checkbox" id="cr-council" ${r.council ? 'checked' : ''}> GLOBAL COUNCIL</label>
-      </div>
-      <div class="row-btns"><button class="btn primary" id="cr-ffa">START FREE-FOR-ALL</button><button class="btn" id="cr-teams">START TEAMS</button><button class="btn" id="cr-watch">WATCH</button></div>`,
-    (box, close) => {
-      const bind = (id, key, fmt, num) => { const el = box.querySelector('#' + id); el.addEventListener('input', () => { r[key] = num ? Number(el.value) : el.value; const v = box.querySelector('#' + id + '-v'); if (v) v.textContent = fmt(r[key]); Menu.save(); }); };
-      bind('cr-bots', 'bots', (v) => v, true); bind('cr-min', 'minutes', (v) => v + ':00', true); bind('cr-win', 'winPct', (v) => v + '%', true);
-      bind('cr-peace', 'peaceMinutes', (v) => v + ':00', true); bind('cr-cr', 'startCredits', (v) => U.fmtK(v), true); bind('cr-diff', 'difficulty', (v) => v, false);
-      for (const k of ['nukes', 'weather', 'council']) box.querySelector('#cr-' + k).addEventListener('change', (e) => { r[k] = e.target.checked; Menu.save(); });
-      box.querySelector('#cr-ffa').onclick = () => { close(); Menu.startMatch(Menu.makeOpts('ffa')); };
-      box.querySelector('#cr-teams').onclick = () => { close(); Menu.startMatch(Menu.makeOpts('teams')); };
-      box.querySelector('#cr-watch').onclick = () => { close(); Menu.startMatch(Menu.makeOpts('watch')); };
+    const list = MP.World.playableCountries().slice().sort((a, b) => a.name.localeCompare(b.name));
+    const fmtGrace = (v) => (v > 0 ? U.fmtTime(v) : 'AUTO · ' + (r.world === 'preset' ? '0:30' : '5:00'));
+    modal('<div id="cr-body"></div>', (box, close) => {
+      const body = box.querySelector('#cr-body');
+      const render = () => {
+        const preset = r.world === 'preset', aliens = r.aliens !== 'off' && r.aliens != null, armada = r.aliens === 'armada';
+        body.innerHTML = `<div class="mh"><span class="tag">OPERATIONS</span><h2>MATCH RULES</h2></div>
+          <h4>WORLD</h4>${cards('world', Menu.WORLDS, preset ? 'preset' : 'custom')}
+          ${preset && !armada ? `<label class="cr-ctry">YOUR COUNTRY <select id="cr-ctry"><option value="0">CHOOSE ON THE MAP (first seconds of the match)</option>${list.map((c) => `<option value="${c.i}" ${P.presetCountry === c.i ? 'selected' : ''}>${U.esc(c.name)}</option>`).join('')}</select></label>` : ''}
+          <h4>ALIEN INVASION</h4>${cards('aliens', Menu.ALIEN_OPTS, aliens ? r.aliens : 'off')}
+          <div class="rules">
+            ${aliens ? `<label>LANDFALL <b id="cr-grace-v">${fmtGrace(r.alienGrace)}</b><input type="range" min="0" max="600" step="30" value="${r.alienGrace || 0}" id="cr-grace"></label>` : ''}
+            ${preset ? `<label>AI NATIONS <b>EVERY REAL COUNTRY · ${list.length}</b><input type="range" disabled value="100"></label>` : `<label>AI NATIONS <b id="cr-bots-v">${r.bots}</b><input type="range" min="1" max="99" value="${r.bots}" id="cr-bots"></label>`}
+            <label>MATCH LENGTH <b id="cr-min-v">${r.minutes}:00</b><input type="range" min="10" max="90" step="5" value="${r.minutes}" id="cr-min"></label>
+            <label>WIN AT LAND % <b id="cr-win-v">${r.winPct}%</b><input type="range" min="20" max="100" step="5" value="${r.winPct}" id="cr-win"></label>
+            <label>PEACE TIMER <b id="cr-peace-v">${r.peaceMinutes}:00</b><input type="range" min="0" max="15" value="${r.peaceMinutes}" id="cr-peace"></label>
+            <label>STARTING CREDITS <b id="cr-cr-v">${U.fmtK(r.startCredits)}</b><input type="range" min="0" max="100000" step="5000" value="${r.startCredits}" id="cr-cr"></label>
+            <label>DIFFICULTY <select id="cr-diff">${Object.keys(C.DIFFICULTY).map((d) => `<option ${d === r.difficulty ? 'selected' : ''} value="${d}">${d.toUpperCase()}</option>`).join('')}</select></label>
+            <label class="ck"><input type="checkbox" id="cr-nukes" ${r.nukes ? 'checked' : ''}> STRATEGIC WEAPONS (DEFCON)</label>
+            <label class="ck"><input type="checkbox" id="cr-weather" ${r.weather ? 'checked' : ''}> WEATHER FRONTS</label>
+            <label class="ck"><input type="checkbox" id="cr-council" ${r.council ? 'checked' : ''}> GLOBAL COUNCIL</label>
+          </div>
+          ${armada ? '<p class="dim small op-note">As the Armada: click land to choose your landfall, LAND NOW at the top brings the fleet down early. No party and no diplomacy. In TEAMS, every bloc of nations is against you.</p>' : ''}
+          <div class="row-btns"><button class="btn primary" id="cr-ffa">START FREE-FOR-ALL</button><button class="btn" id="cr-teams">START TEAMS · ${r.teams}</button><button class="btn" id="cr-watch">WATCH</button></div>`;
+        const bind = (id, key, fmt, num) => { const el = body.querySelector('#' + id); if (!el) return; el.addEventListener('input', () => { r[key] = num ? Number(el.value) : el.value; const v = body.querySelector('#' + id + '-v'); if (v) v.textContent = fmt(r[key]); Menu.save(); }); };
+        bind('cr-bots', 'bots', (v) => v, true); bind('cr-min', 'minutes', (v) => v + ':00', true); bind('cr-win', 'winPct', (v) => v + '%', true);
+        bind('cr-peace', 'peaceMinutes', (v) => v + ':00', true); bind('cr-cr', 'startCredits', (v) => U.fmtK(v), true); bind('cr-diff', 'difficulty', (v) => v, false);
+        bind('cr-grace', 'alienGrace', fmtGrace, true);
+        for (const k of ['nukes', 'weather', 'council']) body.querySelector('#cr-' + k).addEventListener('change', (e) => { r[k] = e.target.checked; Menu.save(); });
+        const ct = body.querySelector('#cr-ctry'); if (ct) ct.addEventListener('change', () => { P.presetCountry = Number(ct.value) || 0; Menu.save(); });
+        const go = (mode) => { close(); Menu.startMatch(Menu.customOpts(mode)); };
+        body.querySelector('#cr-ffa').onclick = () => go('ffa');
+        body.querySelector('#cr-teams').onclick = () => go('teams');
+        body.querySelector('#cr-watch').onclick = () => go('watch');
+      };
+      body.addEventListener('click', (e) => {
+        const w = e.target.closest('[data-world]');
+        if (w) { r.world = w.dataset.world === 'preset' ? 'preset' : 'custom'; Menu.save(); render(); MP.SFX.play('click'); return; }
+        const a = e.target.closest('[data-aliens]');
+        if (a) { r.aliens = a.dataset.aliens; Menu.save(); render(); MP.SFX.play('click'); }
+      });
+      render();
     });
   };
-
   Menu.openHowTo = function () {
     MP.Advisor && MP.Advisor.event('menu.how_to_play', {});
     const def = (t) => C.DEFENSE[t];
     modal(`<div class="mh"><span class="tag">BRIEFING</span><h2>HOW TO PLAY</h2></div><div class="howto">
       <h4>SPAWN & EXPAND</h4><p>Click open land to choose where your nation begins (${C.SPAWN_SECONDS}s). Then click unclaimed land to expand; the attack presets (10–75%) set how many troops go. Click a neighbour's land to attack it — where you click is where your forces concentrate. <b>Middle-click</b> (or Alt+click) any nation for orders (Info · Attack · Boat · Ally · Truce · Target · Embargo · Gift · Ask · Cede · Focus). Right-click cancels.</p>
-      <h4>PRE-SET COUNTRIES & ALIEN INVASION</h4><p>Lead a real country on real borders: pick it in the setup or click it on the map during the first seconds. In ALIEN INVASION the Void Armada chooses its landfall while the world sets up and lands after the grace period (0:30 on pre-set countries, 5:00 with custom nations). It builds at hyper speed, earns five times as much and fires orbital strikes from the start. No one is allied except your party — and not every nation cares to fight it.</p>
+      <h4>PRE-SET COUNTRIES & ALIEN INVASION</h4><p>Lead a real country on real borders: pick it in the setup or click it on the map during the first seconds. In ALIEN INVASION the Void Armada lands after a countdown (0:30 on pre-set countries, 5:00 on a generated world). It builds at hyper speed, earns five times as much and fires orbital strikes from the start. No one is allied except your party — and not every nation cares to fight it. Pick <b>your side</b> and <b>the world</b> in the setup: defend Earth, or <b>command the Armada</b> yourself — click any land to choose where the mothership comes down (a green ring previews the landing zone) and press <b>LAND NOW</b> at the top to land before the countdown ends. The Armada never negotiates: no alliances, truces, gifts or Council votes. <b>CUSTOM</b> match rules combine everything: either world, any mode (free-for-all, teams, watch), with or without the invasion, on either side, and your own landfall countdown. TEAMS on pre-set countries are regional blocs of about equal land, west to east; your bloc is always team 1.</p>
       <h4>LAND</h4><p>Old land is <b>dug in</b> — it costs ×${C.DUG_IN_MULT} the troops. Land with <b>wide diagonal bands</b> was taken recently and is fresh — soft (hover it: the readout says SOFT or DUG IN). Plain, solid land is dug in. Trench Warfare land never shows bands — it digs in at once. Fallout softens any line. Highlands and mountains cost more and slow the advance. Attacks far from your cities and logistics hubs suffer <b>supply</b> penalties; pockets cut off from your capital starve, and fully encircled pockets are annexed.</p>
       <h4>BUILDINGS (1–8)</h4><p><b>City</b> +25k troop cap per level · <b>Port</b> trade ships & warships · <b>Factory</b> sends convoys to cities, ports and factories within ${C.FACTORY_RANGE} tiles (each level doubles convoys and gold) · <b>Logistics Hub</b> links everything within ${C.HUB_RANGE} tiles with white roads, convoys 25% faster and reach 2 stops · <b>Enrichment</b> must sit on a free ☢ deposit — without one uranium caps at ${C.URANIUM_CAP_NO_DEPOSIT} · <b>Fort</b> attackers pay ×5 troops and move ×3 slower within ${C.FORT_RADIUS} tiles (range doubles per level; Fortress keeps 50 tiles but each level adds ×5 / ×3 up to ×15; Trench reaches 100 tiles and up to ×7) · <b>Warship</b> picks its own targets, captures enemy trade ships; click it then click the sea to set a patrol · <b>Silo</b> launches missiles. Place a building on one of yours of the same type to upgrade it — same price as a new one.</p>
       <h4>DEFCON & THE CLOCK</h4><p>The Doomsday Clock starts at 12:00 to midnight. It drifts forward, jumps with every fallen nation, betrayal and strike, and is pulled back by interceptions, lasers and Council treaties. At 0:00 the Nuclear Winter ends the match with no winner. DEFCON 4 arrives when the peace timer expires; DEFCON 3 when anyone holds 10% or the first bomb falls; DEFCON 2 at 25% or 5:00 on the clock; DEFCON 1 at 2:00.</p>

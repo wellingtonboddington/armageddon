@@ -2,7 +2,10 @@
 
 An original, fully offline real-time grand strategy game in a single HTML file. You place a nation on a real world map, expand, trade, fortify and negotiate against up to 99 AI commanders. Then you decide how close to midnight you are willing to push the Doomsday Clock.
 
-**Modes:** Free-for-all, Teams, Custom rules, Watch, **PRE-SET COUNTRIES** (lead a real country on real borders) and **ALIEN INVASION** (the Void Armada lands after a grace period of 0:30 on pre-set countries or 5:00 with custom nations).
+**Modes:** Free-for-all, Teams, Custom rules, Watch, **PRE-SET COUNTRIES** (lead a real country on real borders) and **ALIEN INVASION** (the Void Armada lands after a countdown of 0:30 on pre-set countries or 5:00 on a generated world).
+
+- **Alien Invasion** lets you pick your side and the world: defend Earth, or **command the Void Armada** yourself on either world. As the Armada you click any land to choose the landfall (a green ring previews the landing zone) and press **LAND NOW** in the top bar to land before the countdown ends. You get the Armada's hyper-speed building, ×5 economy, full arsenal and orbital strikes, but no party and no diplomacy.
+- **Custom** match rules combine everything: generated world or pre-set countries (with your country), free-for-all / teams / watch, the alien invasion off / defending Earth / as the Armada, and your own landfall countdown. Teams on pre-set countries are regional blocs of about equal land, west to east, and your bloc is always team 1.
 
 **Your progress:** level, skills, unlocks and settings are kept in your browser. SAVE FILE in the menu exports, imports or links a save file, so progress carries across new versions, browsers and computers.
 

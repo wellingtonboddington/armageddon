@@ -1277,14 +1277,16 @@
       if (dn && at.def > 0) placeNumber(g, -1, at.to, U.fmtInt(at.def), fs * 0.92, mine ? '#ffc2b8' : '#ffffff', U.rgb(dn.color));
     }
     // alien landfall marker
-    if (S.alienId && S.alienRevealed && !S.alienLanded) {
+    const cmdr = G.player() && G.player().isAlien;
+    if (S.alienId && (S.alienRevealed || cmdr) && !S.alienLanded) {
       const ax = S.alienSite % World.W, ay = (S.alienSite / World.W) | 0;
       const [sx, sy] = R.w2s(ax, ay);
       const r = 34 * cam.z, k = 0.5 + 0.5 * Math.sin(timeNow * 6);
       ctx.save(); ctx.strokeStyle = `rgba(125,255,90,${0.5 + 0.4 * k})`; ctx.lineWidth = 2.5; ctx.setLineDash([10, 6]); ctx.lineDashOffset = -timeNow * 30;
       ctx.beginPath(); ctx.arc(sx, sy, r, 0, 7); ctx.stroke(); ctx.setLineDash([]);
       ctx.beginPath(); ctx.moveTo(sx - r * 0.3, sy); ctx.lineTo(sx + r * 0.3, sy); ctx.moveTo(sx, sy - r * 0.3); ctx.lineTo(sx, sy + r * 0.3); ctx.stroke();
-      ctx.font = `800 14px ${MP.FONT_HEAD}`; ctx.textAlign = 'center'; ctx.fillStyle = '#7dff5a'; ctx.fillText('PROJECTED LANDFALL · ' + Math.max(0, Math.ceil(S.alienLeft || 0)) + 's', sx, sy - r - 8);
+      ctx.font = `800 14px ${MP.FONT_HEAD}`; ctx.textAlign = 'center'; ctx.fillStyle = '#7dff5a'; const leftS = Math.max(0, Math.ceil(S.phase === 'spawn' ? S.alienGrace : S.alienLeft != null ? S.alienLeft : S.alienGrace));
+      ctx.fillText((cmdr ? (S.alienChosen ? 'YOUR LANDFALL · ' : 'FLEET\'S PICK — CLICK LAND TO CHOOSE · ') + U.fmtTime(leftS) : 'PROJECTED LANDFALL · ' + leftS + 's'), sx, sy - r - 8);
       ctx.restore();
     }
     // breakout zones (Call for the Motherland)
@@ -1528,7 +1530,11 @@
     const H = MP.HUD, S = G.S;
     if (R.hover.t < 0) return;
     const mode = H && H.mode;
-    if (S.phase === 'spawn' && G.player() && !G.player().spawned) {
+    if (G.player() && G.player().isAlien && !S.alienLanded) { // the Armada's commander: preview the landing zone
+      const [sx, sy] = R.w2s(R.hover.x + 0.5, R.hover.y + 0.5);
+      ctx.strokeStyle = World.land[R.hover.t] ? 'rgba(125,255,90,0.85)' : 'rgba(255,68,51,0.8)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(sx, sy, 34 * cam.z, 0, 7); ctx.stroke();
+    } else if (S.phase === 'spawn' && G.player() && !G.player().spawned) {
       const [sx, sy] = R.w2s(R.hover.x + 0.5, R.hover.y + 0.5);
       const ok = MP.War.validSpawn(R.hover.t, 14);
       ctx.strokeStyle = ok ? 'rgba(255,210,31,0.9)' : 'rgba(255,68,51,0.8)'; ctx.lineWidth = 2;

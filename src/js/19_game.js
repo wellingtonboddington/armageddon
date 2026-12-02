@@ -55,7 +55,19 @@
   };
 
   // ---------------- setup ----------------
+  Game.TEAM_COLORS = [[255, 196, 40], [80, 170, 255], [255, 90, 80], [130, 230, 110]];
+  // match options: any mode (ffa / teams / watch) on either world (generated or pre-set countries), with or without
+  // the alien invasion, defending Earth or commanding the Void Armada. Old saves used mode 'alien'.
+  Game.normalizeOpts = function (opts) {
+    if (opts.mode === 'alien') { opts.mode = 'ffa'; opts.aliens = true; }
+    if (opts.aliens && opts.alienSide !== 'armada') opts.alienSide = 'earth';
+    if (opts.mode === 'watch' || !opts.aliens) opts.alienSide = opts.aliens ? 'earth' : null;
+    if (opts.alienSide === 'armada') { opts.party = []; if (opts.player) opts.player.country = 0; }
+    return opts;
+  };
+  Game.alienPlayer = () => { const S = G.S, p = S && G.player(); return p && p.isAlien ? p : null; };
   Game.newMatch = function (opts) {
+    Game.normalizeOpts(opts);
     const S = G.create(opts);
     for (const d of World.deposits) { d.plant = null; d.owner = 0; }
     MP.Diplo.pending = [];
@@ -67,10 +79,16 @@
     const flags = MP.Flags.countryCodes();
     const persKeys = Object.keys(C.PERSONALITIES);
     const teamCount = opts.mode === 'teams' ? (opts.teams || 2) : 0;
-    const TEAM_COLORS = [[255, 196, 40], [80, 170, 255], [255, 90, 80], [130, 230, 110]];
+    const TEAM_COLORS = Game.TEAM_COLORS;
     const usedNames = new Set();
     let player = null;
-    if (opts.mode !== 'watch') {
+    const armada = opts.aliens && opts.alienSide === 'armada';
+    if (armada) {
+      // you command the Void Armada: no country, no party, no team — you choose where it lands
+      player = G.addNation({ name: 'VOID ARMADA', flag: C.ALIEN_FLAG, color: [125, 255, 90], isPlayer: true, isBot: false, isAlien: true, doctrine: 'blitzkrieg',
+        pattern: 'none', missileStyle: prof.missile, detonation: prof.detonation, team: 0 });
+      usedNames.add('VOID ARMADA');
+    } else if (opts.mode !== 'watch') {
       player = G.addNation({ name: prof.name, flag: prof.flag, color: prof.color.slice(), isPlayer: true, isBot: false, doctrine: prof.doctrine,
         pattern: prof.pattern, missileStyle: prof.missile, detonation: prof.detonation, team: teamCount ? 1 : (opts.party && opts.party.length ? 1 : 0) });
       usedNames.add(prof.name);
@@ -82,7 +100,7 @@
     const partyNations = [];
     for (const pt of partyList) {
       // a puppet, or any party member in the pre-set / alien modes, gets the doctrine you chose for it
-      const doctrine = puppetMode || preset || opts.mode === 'alien' ? (pt.doctrine || 'homeland') : C.DOCTRINES[rng.int(C.DOCTRINES.length)].id;
+      const doctrine = puppetMode || preset || opts.aliens ? (pt.doctrine || 'homeland') : C.DOCTRINES[rng.int(C.DOCTRINES.length)].id;
       const n = G.addNation({ name: pt.name, flag: pt.flag, color: U.mix(prof.color, [255, 255, 255], 0.35 + 0.15 * (S.nations.length % 2)), partner: true,
         puppet: puppetMode, doctrine, personality: puppetMode ? 'hawk' : 'expansionist', difficulty: opts.difficulty, team: player.team || 1 });
       n.donations = 0; n.giftedT = 0; n.giftedC = 0; n.wantCountry = pt.country || 0;
@@ -94,6 +112,7 @@
     if (player) {
       player.skills = (prof.skills || []).slice();
       player.mods = G.computeMods(player);
+      if (armada) Game.alienMods(player);
       player.troops = C.START_TROOPS * G.mod(player, 'startTroops');
     }
     let ni = 0;
@@ -112,8 +131,8 @@
         doctrine: docs[rng.int(docs.length)].id, team, pattern: rng() < 0.15 ? 'hazard' : 'none' });
       MP.AI.init(n);
     }
-    if (player && teamCount) player.color = TEAM_COLORS[0].slice();
-    if (opts.mode === 'alien') Game.setupAliens(S, opts, rng);
+    if (player && teamCount && !armada) player.color = TEAM_COLORS[0].slice();
+    if (opts.aliens) Game.setupAliens(S, opts, rng, armada ? player : null);
     G.initRelations();
     // teams are allied by construction (team id)
     S.spawnSchedule = [];
@@ -136,10 +155,13 @@
     MP.Advisor && MP.Advisor.reset();
     MP.Advisor && MP.Advisor.setMode(opts.mode === 'watch' ? 'game' : 'game');
     Game.notify('game.start', {});
-    if (opts.mode !== 'watch') Game.tut('tut.spawn');
+    if (opts.mode !== 'watch' && !armada) Game.tut('tut.spawn');
     Game.wire('FLASH', `WIRE ONLINE · JAN ${C.START_YEAR} · DEFCON 5`, 'flash');
-    if (opts.mode !== 'watch') Game.wire('ADVISOR', preset ? (player && player.spawned ? `YOU LEAD ${player.name}` : 'CLICK A COUNTRY TO TAKE COMMAND OF IT') : 'CLICK LAND TO PLACE YOUR NATION', 'advisor');
-    if (opts.mode === 'alien') Game.wire('RADAR', `UNIDENTIFIED SIGNALS IN HIGH ORBIT · CONTACT IN ${U.fmtTime(S.alienGrace)}`, 'radar');
+    if (armada) {
+      Game.wire('ADVISOR', `YOU COMMAND THE VOID ARMADA · CLICK LAND TO CHOOSE YOUR LANDFALL · LANDING IN ${U.fmtTime(S.alienGrace)}`, 'advisor');
+      Game.notify('alien.command', { text: `The fleet is in high orbit. Click anywhere on land to choose where we come down — or the fleet picks a site itself. We land in ${U.fmtTime(S.alienGrace)}, or the moment you click LAND NOW at the top.`, priority: 3 });
+    } else if (opts.mode !== 'watch') Game.wire('ADVISOR', preset ? (player && player.spawned ? `YOU LEAD ${player.name}` : 'CLICK A COUNTRY TO TAKE COMMAND OF IT') : 'CLICK LAND TO PLACE YOUR NATION', 'advisor');
+    if (opts.aliens && !armada) Game.wire('RADAR', `UNIDENTIFIED SIGNALS IN HIGH ORBIT · CONTACT IN ${U.fmtTime(S.alienGrace)}`, 'radar');
     MP.SFX.startAmbient();
     MP.Render.focusWorld();
     return S;
@@ -148,6 +170,7 @@
   Game.playerSpawn = function (t, moveSelf) {
     const S = G.S, p = G.player();
     if (!p || S.phase !== 'spawn') return false;
+    if (p.isAlien) return Game.chooseLandfall(t);
     const pup = S.puppetId ? S.nations[S.puppetId] : null;
     if (S.opts.map === 'preset') {
       const o = S.owner[t];
@@ -194,7 +217,7 @@
       if (!n.isPlayer && !n.puppet && !n.partner) return;
       n.name = c.name.slice(0, 24); if (c.flag) n.flag = c.flag;
     };
-    if (player && opts.player.country) { const c = list.find((x) => x.i === opts.player.country); if (c) assign(player, c); }
+    if (player && !player.isAlien && opts.player.country) { const c = list.find((x) => x.i === opts.player.country); if (c) assign(player, c); }
     for (const n of partyNations) if (n.wantCountry) { const c = list.find((x) => x.i === n.wantCountry && !byIdx.has(x.i)); if (c) assign(n, c); }
     for (const c of list) {
       if (byIdx.has(c.i)) continue;
@@ -227,6 +250,27 @@
       n.levels.city = 1 + Math.min(2, Math.floor(n.tiles / 15000));
     }
     S.presetMode = true;
+    if (opts.mode === 'teams') Game.presetTeams(S, opts.teams || 2, player);
+  };
+  // TEAMS on real countries: regional blocs of roughly equal land, west to east; your bloc is team 1
+  Game.presetTeams = function (S, k, player) {
+    const ns = S.nations.filter((n) => n && n.tiles > 0 && !n.isAlien && !n.partner).sort((a, b) => a.sx / a.tiles - b.sx / b.tiles);
+    let total = 0; for (const n of ns) total += n.tiles;
+    let acc = 0;
+    for (const n of ns) { n.team = Math.min(k - 1, Math.floor((acc + n.tiles / 2) / total * k)) + 1; acc += n.tiles; }
+    if (player && player.tiles > 0 && player.team !== 1) Game.swapTeams(player.team, 1, player);
+    if (player && !player.isAlien) player.team = 1;
+    Game.paintTeams(S);
+  };
+  Game.swapTeams = function (a, b, keep) {
+    for (const n of G.S.nations) if (n && n !== keep && !n.partner && !n.isPlayer) { if (n.team === a) n.team = b; else if (n.team === b) n.team = a; }
+  };
+  Game.paintTeams = function (S) {
+    for (const n of S.nations) {
+      if (!n || !n.team || n.isPlayer || n.partner || n.isAlien) continue;
+      n.baseColor = n.baseColor || n.color.slice();
+      n.color = U.mix(Game.TEAM_COLORS[(n.team - 1) % Game.TEAM_COLORS.length], n.baseColor, 0.22);
+    }
   };
 
   // `n` (player / party member, possibly landless) takes command of bot country `x`
@@ -244,6 +288,9 @@
     n.spawned = true; n.alive = true;
     x.alive = false; x.spawned = false; x.capital = -1;
     n.tookFrom = x.id;
+    if (S.opts.mode === 'teams' && n.isPlayer && x.team && n.team && x.team !== n.team) {
+      Game.swapTeams(x.team, n.team, n); Game.paintTeams(S); MP.Render.redrawAll();
+    }
     MP.Render.centerOn(n.capX, n.capY, Math.max(2.5, MP.Render.cam.z));
   };
   Game.transferAll = function (from, to) {
@@ -260,13 +307,21 @@
 
   // ---------------- ALIEN INVASION ----------------
   C.ALIEN_FLAG = 'f:070a06|ring:7dff5a@0.5,0.5,0.34|disc:7dff5a@0.5,0.5,0.12|rect:7dff5a@0,0.47,0.2,0.06|rect:7dff5a@0.8,0.47,0.2,0.06';
-  Game.setupAliens = function (S, opts, rng) {
-    const n = G.addNation({ name: 'VOID ARMADA', flag: C.ALIEN_FLAG, color: [125, 255, 90], isAlien: true, personality: 'hawk', difficulty: 'nightmare', doctrine: 'blitzkrieg' });
-    // juggernaut: hyper-fast construction, 5× economy, orbital strikes from the first minute
+  // juggernaut: hyper-fast construction, 5× economy, orbital strikes from the first minute
+  Game.alienMods = function (n) {
     Object.assign(n.mods, { income: 5, uranium: 5, growth: 2, cap: 2.5, buildSpeed: 0.1, attackSpeed: 1.15, orbitalCd: 0.35, nukeDamage: 0.7, alien: 1, intercept: 1.2, defendCost: 1.3 });
-    MP.AI.init(n);
+  };
+  // the landfall countdown: 0:30 on pre-set countries (the world starts grown), 5:00 on a generated world, or as set in a custom match
+  Game.alienGraceFor = (opts) => (opts.alienGrace > 0 ? opts.alienGrace : opts.map === 'preset' ? 30 : 300);
+  Game.setupAliens = function (S, opts, rng, commander) {
+    let n = commander;
+    if (!n) {
+      n = G.addNation({ name: 'VOID ARMADA', flag: C.ALIEN_FLAG, color: [125, 255, 90], isAlien: true, personality: 'hawk', difficulty: 'nightmare', doctrine: 'blitzkrieg' });
+      Game.alienMods(n);
+      MP.AI.init(n);
+    }
     S.alienId = n.id;
-    S.alienGrace = opts.map === 'preset' ? 30 : 300;
+    S.alienGrace = Game.alienGraceFor(opts);
     // the armada chooses its landfall while the world sets up: a broad, solid landmass
     let best = -1;
     for (let k = 0; k < 4000 && best < 0; k++) {
@@ -280,17 +335,48 @@
     }
     S.alienSite = best >= 0 ? best : World.nearestLand(1000, 400, 200);
   };
+  // the Armada's commander picks the landfall: any broad enough stretch of land, until the fleet comes down
+  Game.chooseLandfall = function (t) {
+    const S = G.S, p = G.player();
+    if (!p || !p.isAlien || S.alienLanded || t < 0) return false;
+    if (!World.land[t]) { Game.toast('The fleet must come down on land', 'bad'); MP.SFX.play('error'); return false; }
+    const x = t % World.W, y = (t / World.W) | 0;
+    let land = 0;
+    for (let dy = -30; dy <= 30; dy += 6) for (let dx = -30; dx <= 30; dx += 6) { const u = t + dx + dy * World.W; if (u >= 0 && u < World.N && World.land[u]) land++; }
+    if (land < 25) { Game.toast('Too small for the mothership — pick a broader landmass', 'bad'); MP.SFX.play('error'); return false; }
+    S.alienSite = t; S.alienChosen = true;
+    MP.Render.ping(x, y, [125, 255, 90]);
+    MP.SFX.play('click');
+    Game.wire('ADVISOR', `LANDFALL SET · ${S.owner[t] ? S.nations[S.owner[t]].name.toUpperCase() : 'OPEN GROUND'} · CLICK AGAIN TO MOVE IT`, 'good');
+    return true;
+  };
+  // the commander does not wait for the countdown
+  Game.landNow = function () {
+    const S = G.S, p = G.player();
+    if (!p || !p.isAlien || S.alienLanded || S.phase === 'over') return false;
+    S.alienGrace = Math.min(S.alienGrace, Game.elapsed());
+    S.alienRevealed = true;
+    if (S.phase === 'spawn') Game.toast('The fleet lands the moment the world has formed', 'info');
+    else Game.tickAliens();
+    return true;
+  };
   Game.tickAliens = function () {
     const S = G.S;
     if (!S.alienId || S.alienLanded) return;
     const left = S.alienGrace - Game.elapsed();
     S.alienLeft = left;
     const x = S.alienSite % World.W, y = (S.alienSite / World.W) | 0;
+    const cmd = S.nations[S.alienId] && S.nations[S.alienId].isPlayer;
     if (left <= 20 && !S.alienRevealed) {
       S.alienRevealed = true;
-      Game.wire('RADAR', 'UNIDENTIFIED CRAFT DESCENDING · LANDFALL IN 20s', 'bad');
-      Game.notify('alien.descend', { text: 'Something is coming down through the clouds. Twenty seconds.', priority: 3 });
-      MP.SFX.play('siren');
+      if (cmd) {
+        Game.wire('ADVISOR', 'DESCENT BEGUN · LANDFALL IN 20s · THEIR RADARS HAVE SEEN US', 'good');
+        Game.notify('alien.descend_cmd', { text: 'Descent begun. Twenty seconds — and they can see us coming now.', priority: 3 });
+      } else {
+        Game.wire('RADAR', 'UNIDENTIFIED CRAFT DESCENDING · LANDFALL IN 20s', 'bad');
+        Game.notify('alien.descend', { text: 'Something is coming down through the clouds. Twenty seconds.', priority: 3 });
+        MP.SFX.play('siren');
+      }
       MP.Render.ping(x, y, [125, 255, 90]);
     }
     if (left > 0) return;
@@ -326,8 +412,11 @@
     for (const o of S.nations) if (o && o.alive && o.id !== n.id) { o.wars.add(n.id); n.wars.add(o.id); }
     MP.FX.detonation(x, y, 30, 'Orbital', 'toxic');
     MP.SFX.play('orbital', x, y, 1);
-    Game.wire('FLASH', `LANDFALL · THE VOID ARMADA HAS ARRIVED`, 'bad');
-    Game.notify('alien.landed', { text: 'Landfall confirmed. They are not here to talk. Nobody is safe — and not everyone will fight them.', priority: 3 });
+    Game.wire('FLASH', `LANDFALL · THE VOID ARMADA HAS ARRIVED`, cmd ? 'good' : 'bad');
+    if (cmd) {
+      Game.notify('alien.landed_cmd', { text: 'Landfall. The base is up, every weapon is ready and the orbital platform is charged. Expand, build, and take their world — they will not negotiate, and neither do we.', priority: 3 });
+      MP.Render.centerOn(x, y, 4);
+    } else Game.notify('alien.landed', { text: 'Landfall confirmed. They are not here to talk. Nobody is safe — and not everyone will fight them.', priority: 3 });
     if (S.defcon > 4) Game.setDefcon(4);
     if (S.defcon > 3) Game.setDefcon(3);
     MP.Render.ping(x, y, [125, 255, 90]);
@@ -385,7 +474,7 @@
   Game.beginPlay = function () {
     const S = G.S;
     const p = G.player();
-    if (p && !p.spawned) {
+    if (p && !p.spawned && !p.isAlien) {
       const t = MP.War.randomSpawnTile(S.rng);
       if (t >= 0) { MP.War.spawnAt(p, t); Game.toast('Auto-deployed', 'info'); MP.Render.centerOn(p.capX, p.capY, 5); }
     }
@@ -393,7 +482,7 @@
       // anyone still landless takes a random free country
       const free = () => G.alive().filter((x) => !x.isPlayer && !x.partner && !x.isAlien && x.tiles > 40);
       for (const n of S.nations) {
-        if (!n || n.spawned || !(n.isPlayer || n.partner)) continue;
+        if (!n || n.spawned || n.isAlien || !(n.isPlayer || n.partner)) continue;
         const f = free(); if (!f.length) continue;
         const pickN = f[S.rng.int(Math.min(f.length, 40))];
         Game.takeCountry(n, pickN);
@@ -418,7 +507,7 @@
       if (t >= 0) MP.War.spawnAt(n, t); else n.alive = false;
     }
     S.spawnSchedule = [];
-    for (const n of S.nations) if (n && !n.spawned) n.alive = false;
+    for (const n of S.nations) if (n && !n.spawned && !(n.isAlien && !S.alienLanded)) n.alive = false; // the Armada is still in orbit
     for (const n of S.nations) if (n && n.alive && G.has(n, 'spawnSilo')) Game.grantSilo(n);
     S.phase = 'play';
     S.playStart = S.t;
@@ -744,10 +833,12 @@
         Game.endMatch(p && p.alive ? 'overrun' : 'eliminated', L.id); return;
       }
     }
+    // the Armada's commander is still in orbit: nothing below can end the match before it lands
+    const inOrbit = !!(p && p.alive && !p.spawned && p.isAlien && !S.alienLanded);
     // last standing
-    if (al.length <= 1) { Game.endMatch(al[0] && al[0].isPlayer ? 'last' : (p && p.alive ? 'last' : 'eliminated'), al[0] ? al[0].id : 0); return; }
+    if (al.length <= 1 && !inOrbit) { Game.endMatch(al[0] && al[0].isPlayer ? 'last' : (p && p.alive ? 'last' : 'eliminated'), al[0] ? al[0].id : 0); return; }
     // one alliance (or team) is all that is left
-    if (uniq.length === 1 && !pBloc) { Game.endMatch(p && G.isAllied(p.id, al[0].id) && S.opts.mode === 'teams' ? 'alliance' : 'eliminated', lead(uniq[0]).id); return; }
+    if (uniq.length === 1 && !pBloc && !inOrbit) { Game.endMatch(p && G.isAllied(p.id, al[0].id) && S.opts.mode === 'teams' ? 'alliance' : 'eliminated', lead(uniq[0]).id); return; }
     // the clock is running out: say plainly who would win on time (the largest alliance bloc, not the largest nation)
     const largest = () => { let best = null, bt = -1; for (const b of uniq) { const t = blocTiles(b); if (t > bt || (t === bt && b === pBloc)) { bt = t; best = b; } } return { best, bt }; };
     const left = Game.matchLeft();
@@ -839,6 +930,11 @@
     // spectators (watch mode, or watching on after you fell) get the result, not a defeat screen
     const already = !!S.recorded;
     if (S.opts.mode === 'watch' && kind !== 'winter') kind = 'observed';
+    // you commanded the Void Armada
+    if (p && p.isAlien && !S.endNote && kind !== 'resign' && kind !== 'observed') {
+      const won = Game.ENDINGS[kind].win || (kind === 'council' && S.councilWin);
+      S.endNote = won ? 'Earth belongs to the Void Armada.' : kind === 'winter' ? 'The world burned before the Armada could take it.' : 'Earth held. The Armada will not be coming back.';
+    }
     // the war ended while your resistance was still in the field
     if (kind === 'eliminated' && p && !p.alive && S.resist && !S.endNote) S.endNote = 'Your resistance was still in the field when the war was decided.';
     let win = Game.ENDINGS[kind].win;
@@ -938,7 +1034,7 @@
       puppetId: S.puppetId || 0, ghostForts: Array.from(S.ghostForts.entries()), inverseForts: Array.from(S.inverseForts.entries()),
       winter: S.winter || null, remnants: S.remnants ? Array.from(S.remnants.entries()) : [], lunar: !!S.lunar, earthDead: !!S.earthDead,
       moon: MP.Space ? MP.Space.Moon.serialize() : null, resist: MP.Resist ? MP.Resist.serialize() : null,
-      alien: S.alienId ? { grace: S.alienGrace, site: S.alienSite, landed: !!S.alienLanded, revealed: !!S.alienRevealed } : null, presetMode: !!S.presetMode,
+      alien: S.alienId ? { grace: S.alienGrace, site: S.alienSite, landed: !!S.alienLanded, revealed: !!S.alienRevealed, chosen: !!S.alienChosen } : null, presetMode: !!S.presetMode,
       structs: S.structs.map((s) => ({ id: s.id, type: s.type, owner: s.owner, tile: s.tile, level: s.level, build: s.build, buildMax: s.buildMax,
         disabledUntil: s.disabledUntil - S.t, ammo: s.ammo, reload: s.reload, ready: s.ready, siloT: s.siloT, depositTile: s.depositTile, aim: s.aim, prio: s.prio, mode: s.mode })),
       attacks: S.attacks.filter((a) => !a.done).map((a) => ({ from: a.from, to: a.to, troops: a.troops })),
@@ -983,6 +1079,7 @@
     }
   };
   Game.loadData = function (d) {
+    Game.normalizeOpts(d.opts);
     const S = G.create(d.opts);
     for (const dep of World.deposits) { dep.plant = null; dep.owner = 0; }
     S.rng.setState(d.rngState);
@@ -1005,14 +1102,14 @@
       if (nd.space) n.space = { sats: nd.space.sats, orbitals: nd.space.orbitals.map((o) => ({ id: o.id, lon0: o.lon0, born: o.born + S.t })), nextOrb: nd.space.nextOrb };
       n.earthLost = !!nd.earthLost; n.resisting = !!nd.resisting; n.risen = nd.risen || null;
       if (nd.capRuin) n.capRuin = { deadline: S.t + nd.capRuin.left, by: nd.capRuin.by, rebuildUntil: nd.capRuin.reb ? S.t + nd.capRuin.reb : 0 };
-      if (nd.isAlien) { n.isAlien = true; Object.assign(n.mods, { income: 5, uranium: 5, growth: 2, cap: 2.5, buildSpeed: 0.1, attackSpeed: 1.15, orbitalCd: 0.35, nukeDamage: 0.7, alien: 1, intercept: 1.2, defendCost: 1.3 }); S.alienId = n.id; }
+      if (nd.isAlien) { n.isAlien = true; Game.alienMods(n); S.alienId = n.id; }
       if (!n.isPlayer) { MP.AI.init(n); n.ai.grudge = new Map(nd.grudge || []); }
     }
     G.initRelations();
     if (d.relN === S.relN) S.relations.set(d.relations);
     S.puppetId = d.puppetId || 0;
     S.presetMode = !!d.presetMode;
-    if (d.alien) { S.alienGrace = d.alien.grace; S.alienSite = d.alien.site; S.alienLanded = d.alien.landed; S.alienRevealed = d.alien.revealed; }
+    if (d.alien) { S.alienGrace = d.alien.grace; S.alienSite = d.alien.site; S.alienLanded = d.alien.landed; S.alienRevealed = d.alien.revealed; S.alienChosen = !!d.alien.chosen; }
     if (d.home) S.home.set(U.rleDecode(d.home, World.N));
     if (d.prevOwner) S.prevOwner.set(U.rleDecode(d.prevOwner, World.N));
     if (d.ghostForts) S.ghostForts = new Map(d.ghostForts);

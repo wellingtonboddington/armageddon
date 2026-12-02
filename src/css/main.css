@@ -60,6 +60,10 @@ img.ico, svg.ico { width: 14px; height: 14px; vertical-align: -2px; image-render
 .st-row2 b { font-weight: 600; }
 .clock b.red { color: var(--red); animation: blink 1s steps(2) infinite; } .clock b.amber { color: var(--y2); }
 .peace b { color: #6fb8ff; }
+.peace.land-now { cursor: pointer; border: 1px solid #7dff5a; padding: 1px 6px; animation: landpulse 1.6s ease-in-out infinite; }
+.peace.land-now b { color: #7dff5a; }
+.peace.land-now:hover { background: rgba(125,255,90,0.15); }
+@keyframes landpulse { 0%, 100% { box-shadow: 0 0 0 rgba(125,255,90,0); } 50% { box-shadow: 0 0 10px rgba(125,255,90,0.55); } }
 .landbar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; }
 .landbar .bar { flex: 1; height: 5px; overflow: visible; }
 .landbar .ms { position: absolute; top: -3px; width: 1px; height: 11px; background: var(--dim); }
@@ -527,3 +531,21 @@ body.watch .hud-bc .buildbar, body.watch .hud-bc .stats, body.watch #h-dock, bod
 .rs-hold .bar s { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #fff; text-decoration: none; }
 .rs-hold b { color: var(--text); }
 @media (max-width: 1300px) { .space-panel { right: 290px; width: 320px; } }
+
+/* option cards: WORLD, YOUR SIDE, ALIEN INVASION */
+.choice-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 6px; margin-bottom: 8px; }
+.choice { display: flex; gap: 10px; align-items: center; text-align: left; background: #15130d; border: 1px solid var(--line2); padding: 9px 11px; cursor: pointer; color: var(--text); }
+.choice .ico { width: 30px; height: 30px; flex: none; }
+.choice b { display: block; font: 800 13px var(--head); letter-spacing: .06em; }
+.choice span { display: block; font-size: 10px; color: var(--dim); line-height: 1.45; margin-top: 2px; }
+.choice:hover { border-color: var(--y); }
+.choice.on { border-color: var(--y); background: #2a240c; box-shadow: 0 0 0 1px var(--y); }
+.choice.on b { color: var(--y); }
+.choice.alien:hover { border-color: #7dff5a; }
+.choice.alien.on { border-color: #7dff5a; background: #13240c; box-shadow: 0 0 0 1px #7dff5a; }
+.choice.alien.on b { color: #b8ff9a; }
+.op-note { font-size: 11px; line-height: 1.55; margin: 4px 0 8px; }
+.op-note b { color: #b8ff9a; }
+.cr-ctry { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--dim); letter-spacing: .08em; margin-bottom: 8px; }
+.cr-ctry select { background: #0d0c08; color: var(--text); border: 1px solid var(--line2); font: inherit; padding: 6px; }
+#cr-body h4, #op-body h4 { margin: 10px 0 6px; }
